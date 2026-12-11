@@ -18,6 +18,7 @@ class BoothSession extends Model
         'code',
         'photo_path',
         'video_path',
+        'video_status',
         'photo_mode',
         'frame_id',
         'device_id',

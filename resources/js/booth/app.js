@@ -2,6 +2,7 @@ import { state, setState, resetPhotos, totalPhotos } from './state.js';
 import { createCaptureSession } from './session.js';
 import { composeFinal, createDummyPhotos, checkFrameOverlay, checkMode4Duplication } from './compose.js';
 import { FILTERS, filterCss, normalizeFilter, setForcePixelFallback } from './filters.js';
+import { uploadSession, retryUpload, hasPendingUpload } from './upload.js';
 
 const SCREENS = ['welcome', 'count', 'frame', 'camera', 'next'];
 
@@ -196,9 +197,10 @@ function wireCameraSession() {
   };
 
   return createCaptureSession(ui, {
-    onLeaveToNext: () => {
+    onLeaveToNext: async () => {
       showScreen('next');
-      renderResultPreview();
+      const canvas = await renderResultPreview();
+      if (canvas) uploadComposed(canvas);
     },
   });
 }
@@ -225,13 +227,14 @@ function showComposedResult(canvas) {
 
 async function renderResultPreview() {
   const preview = qs('[data-result-preview]');
-  if (!preview) return;
+  if (!preview) return null;
   const run = ++composeRun;
+  renderUploadUi();
 
   if (!state.frame) {
     preview.innerHTML = '<p class="result-loading">Pilih frame dulu.</p>';
     setResultStatus('Frame belum dipilih.');
-    return;
+    return null;
   }
 
   preview.innerHTML = '<p class="result-loading">Menyusun hasil...</p>';
@@ -242,13 +245,120 @@ async function renderResultPreview() {
       filter: state.filter,
       businessName: state.settings.business_name || '',
     });
-    if (run !== composeRun) return;
+    if (run !== composeRun) return null;
     showComposedResult(canvas);
+    return canvas;
   } catch (error) {
     console.error('[compose] Gagal menyusun hasil', error);
-    if (run !== composeRun) return;
+    if (run !== composeRun) return null;
     preview.innerHTML = '<p class="result-loading">Gagal menyusun hasil. Coba lagi.</p>';
     setResultStatus(`Error: ${error?.message || error}`);
+    return null;
+  }
+}
+
+function uploadProgressHandler(revision) {
+  return (progress) => {
+    if (state.upload.revision !== revision || state.upload.status !== 'uploading') return;
+    state.upload = { ...state.upload, progress };
+    renderUploadUi();
+  };
+}
+
+function applyUploadSuccess(revision, data) {
+  if (state.upload.revision !== revision) return;
+
+  state.upload = {
+    ...state.upload,
+    status: 'saved',
+    progress: 100,
+    error: null,
+    code: data?.code || null,
+    downloadUrl: data?.download_url || null,
+    videoStatus: data?.video_status || null,
+  };
+  renderUploadUi();
+  setResultStatus([
+    `Tersimpan: ${state.upload.code || '-'}`,
+    `Video: ${state.upload.videoStatus || 'none'}`,
+    `Kedaluwarsa: ${data?.expires_at || '-'}`,
+  ]);
+}
+
+function applyUploadFailure(revision, error) {
+  if (state.upload.revision !== revision) return;
+
+  state.upload = {
+    ...state.upload,
+    status: 'failed',
+    error: error?.message || 'Gagal menyimpan.',
+  };
+  renderUploadUi();
+  setResultStatus(`Upload gagal: ${state.upload.error}`);
+}
+
+async function uploadComposed(canvas) {
+  if (!canvas || state.upload.status === 'uploading' || state.upload.status === 'saved') return;
+
+  const revision = state.upload.revision;
+  state.upload = { ...state.upload, status: 'uploading', progress: 0, error: null };
+  renderUploadUi();
+
+  try {
+    const data = await uploadSession(canvas, { onProgress: uploadProgressHandler(revision) });
+    applyUploadSuccess(revision, data);
+  } catch (error) {
+    console.error('[upload] Gagal menyimpan sesi', error);
+    applyUploadFailure(revision, error);
+  }
+}
+
+async function retryUploadNow() {
+  if (!state.composed || state.upload.status === 'uploading' || state.upload.status === 'saved') return;
+
+  const revision = state.upload.revision;
+  state.upload = { ...state.upload, status: 'uploading', progress: 0, error: null };
+  renderUploadUi();
+
+  try {
+    const data = hasPendingUpload()
+      ? await retryUpload({ onProgress: uploadProgressHandler(revision) })
+      : await uploadSession(state.composed, { onProgress: uploadProgressHandler(revision) });
+    applyUploadSuccess(revision, data);
+  } catch (error) {
+    console.error('[upload] Retry gagal', error);
+    applyUploadFailure(revision, error);
+  }
+}
+
+function renderUploadUi() {
+  const root = qs('[data-upload-status]');
+  if (!root) return;
+
+  const upload = state.upload;
+  root.dataset.state = upload.status;
+
+  const text = qs('[data-upload-status-text]', root);
+  const bar = qs('[data-upload-progress-bar]', root);
+  const retryBtn = qs('[data-action="retry-upload"]', root);
+  const code = qs('[data-upload-code]', root);
+
+  const percent = Math.max(0, Math.min(100, Number(upload.progress) || 0));
+  if (bar) bar.style.width = `${percent}%`;
+
+  if (text) {
+    if (upload.status === 'uploading') text.textContent = `Menyimpan foto... ${percent}%`;
+    else if (upload.status === 'saved') text.textContent = 'Foto tersimpan. Siap dibagikan.';
+    else if (upload.status === 'failed') text.textContent = `Gagal menyimpan. ${upload.error || ''}`.trim();
+    else text.textContent = 'Menyiapkan hasil...';
+  }
+
+  if (retryBtn) retryBtn.hidden = upload.status !== 'failed';
+
+  if (code) {
+    const saved = upload.status === 'saved' && Boolean(upload.code);
+    code.hidden = !saved;
+    code.textContent = saved ? `Kode unduhan: ${upload.code}` : '';
   }
 }
 
@@ -327,6 +437,7 @@ function wireResultScreen() {
   qs('[data-action="dummy-4"]')?.addEventListener('click', (e) => { e.preventDefault(); renderDummyResult(4); });
   qs('[data-action="dummy-8"]')?.addEventListener('click', (e) => { e.preventDefault(); renderDummyResult(8); });
   qs('[data-action="compose-again"]')?.addEventListener('click', (e) => { e.preventDefault(); renderResultPreview(); });
+  qs('[data-action="retry-upload"]')?.addEventListener('click', (e) => { e.preventDefault(); retryUploadNow(); });
   qs('[data-action="check-frames"]')?.addEventListener('click', (e) => { e.preventDefault(); runFrameChecks(); });
 }
 

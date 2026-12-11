@@ -23,6 +23,8 @@ x-app-env: &app-env
   SESSION_DRIVER: file
   CACHE_STORE: file
   QUEUE_CONNECTION: database
+  # Video normalization can run up to 120s; keep retry_after above worker --timeout.
+  DB_QUEUE_RETRY_AFTER: 200
 
 services:
   app:
@@ -96,7 +98,7 @@ services:
 
   worker:
     <<: *app-image
-    command: ["php", "artisan", "queue:work", "--verbose", "--tries=3", "--timeout=120", "--sleep=3", "--max-time=3600"]
+    command: ["php", "artisan", "queue:work", "--verbose", "--tries=3", "--timeout=180", "--sleep=3", "--max-time=3600"]
     environment:
       <<: *app-env
     volumes:

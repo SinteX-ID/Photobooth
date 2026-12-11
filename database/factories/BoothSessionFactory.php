@@ -17,8 +17,9 @@ class BoothSessionFactory extends Factory
     public function definition(): array
     {
         return [
-            'photo_path' => 'booth-sessions/photos/'.fake()->uuid().'.jpg',
+            'photo_path' => 'sessions/'.now()->format('Y/m').'/'.fake()->uuid().'.jpg',
             'video_path' => null,
+            'video_status' => 'none',
             'photo_mode' => 4,
             'frame_id' => Frame::factory(),
             'device_id' => 'web-kiosk-1',

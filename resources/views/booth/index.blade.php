@@ -228,6 +228,15 @@
                         <x-btn variant="secondary" data-action="back-to-review">Kembali ke review</x-btn>
                     </div>
                 </div>
+                <div class="upload-card" data-upload-status data-state="idle" aria-live="polite">
+                    <p class="upload-status-text" data-upload-status-text>Menyiapkan hasil...</p>
+                    <div class="upload-progress" role="progressbar" aria-label="Progres unggahan">
+                        <span class="upload-progress-bar" data-upload-progress-bar></span>
+                    </div>
+                    <p class="upload-code" data-upload-code hidden></p>
+                    <x-btn variant="primary" class="btn-sm" data-action="retry-upload" hidden>Coba lagi</x-btn>
+                    <p class="upload-hint">Jangan tutup halaman ini sampai foto tersimpan.</p>
+                </div>
             </aside>
         </div>
     </section>

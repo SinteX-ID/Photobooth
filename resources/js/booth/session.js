@@ -1,4 +1,4 @@
-import { state, setCapture, totalPhotos, resetPhotos } from './state.js';
+import { state, setCapture, totalPhotos, resetPhotos, resetUpload } from './state.js';
 import { startCamera, stopCamera, listCameras, mapCameraError, getRememberedDeviceId } from './camera.js';
 import { createSessionRecorder } from './recorder.js';
 import { normalizeFilter, filterCss } from './filters.js';
@@ -196,7 +196,9 @@ export function createCaptureSession(ui, { onLeaveToNext } = {}) {
   }
 
   function setFilter(name) {
-    state.filter = normalizeFilter(name);
+    const next = normalizeFilter(name);
+    if (next !== state.filter) resetUpload();
+    state.filter = next;
     applyFilterPreview();
     return state.filter;
   }
@@ -343,6 +345,7 @@ export function createCaptureSession(ui, { onLeaveToNext } = {}) {
         const idx = nextEmptyIndex();
         if (idx !== -1) state.photos[idx] = canvas;
       }
+      resetUpload();
     } catch (error) {
       console.error(error);
       busy = false;
@@ -403,6 +406,7 @@ export function createCaptureSession(ui, { onLeaveToNext } = {}) {
     if (index < 0 || index >= requiredCount()) return;
     clearCountdown();
     busy = false;
+    resetUpload();
     setCapture({ status: 'idle', targetIndex: index, countdownValue: 0, error: null });
     ui.reviewStage.hidden = true;
     ui.cameraStage.hidden = false;

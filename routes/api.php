@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\BoothSessionController;
 use App\Http\Controllers\Api\V1\FrameController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\SettingController;
@@ -12,6 +13,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
         Route::get('/frames', [FrameController::class, 'index'])->name('frames.index');
     });
+
+    Route::post('/booth-sessions', [BoothSessionController::class, 'store'])
+        ->middleware('throttle:uploads')
+        ->name('booth-sessions.store');
 
     Route::get('/user', function (Request $request) {
         return $request->user();
