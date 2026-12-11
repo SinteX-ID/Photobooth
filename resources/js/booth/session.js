@@ -1,6 +1,7 @@
 import { state, setCapture, totalPhotos, resetPhotos } from './state.js';
 import { startCamera, stopCamera, listCameras, mapCameraError, getRememberedDeviceId } from './camera.js';
 import { createSessionRecorder } from './recorder.js';
+import { normalizeFilter, filterCss } from './filters.js';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 54;
 
@@ -162,6 +163,9 @@ export function createCaptureSession(ui, { onLeaveToNext } = {}) {
       btn.addEventListener('click', () => retakePhoto(i));
       ui.reviewGrid.appendChild(btn);
     }
+
+    // 8-photo sessions need shorter cards so the review + chips fit the stage.
+    ui.reviewGrid.classList.toggle('is-dense', count > 4);
   }
 
   function currentDisplayIndex() {
@@ -171,6 +175,30 @@ export function createCaptureSession(ui, { onLeaveToNext } = {}) {
     if (state.capture.targetIndex != null) return state.capture.targetIndex + 1;
     if (next === -1) return count;
     return next + 1;
+  }
+
+  /**
+   * Live preview only: CSS filters are GPU work, no re-render and no re-encode.
+   * The pixels are only filtered once, in composeFinal().
+   */
+  function applyFilterPreview() {
+    const css = filterCss(state.filter);
+
+    (ui.filterChips || []).forEach((chip) => {
+      const active = chip.dataset.filter === normalizeFilter(state.filter);
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    ui.reviewGrid?.querySelectorAll('img').forEach((img) => {
+      img.style.filter = css;
+    });
+  }
+
+  function setFilter(name) {
+    state.filter = normalizeFilter(name);
+    applyFilterPreview();
+    return state.filter;
   }
 
   function render() {
@@ -204,6 +232,7 @@ export function createCaptureSession(ui, { onLeaveToNext } = {}) {
 
     renderSlots();
     renderReviewGrid();
+    applyFilterPreview();
   }
 
   async function refreshCameraList() {
@@ -446,6 +475,13 @@ export function createCaptureSession(ui, { onLeaveToNext } = {}) {
       }
     });
 
+    (ui.filterChips || []).forEach((chip) => {
+      chip.addEventListener('click', (e) => {
+        e.preventDefault();
+        setFilter(chip.dataset.filter);
+      });
+    });
+
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && state.capture.status !== 'review') {
         clearCountdown();
@@ -469,5 +505,6 @@ export function createCaptureSession(ui, { onLeaveToNext } = {}) {
   refreshVideoDebug();
   render();
 
-  return { open, leave, ensureCamera, showReview, recorder };
+  return { open, leave, ensureCamera, showReview, recorder, setFilter };
+
 }

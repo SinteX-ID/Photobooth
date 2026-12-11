@@ -1,6 +1,7 @@
 import { state, setState, resetPhotos, totalPhotos } from './state.js';
 import { createCaptureSession } from './session.js';
 import { composeFinal, createDummyPhotos, checkFrameOverlay, checkMode4Duplication } from './compose.js';
+import { FILTERS, filterCss, normalizeFilter, setForcePixelFallback } from './filters.js';
 
 const SCREENS = ['welcome', 'count', 'frame', 'camera', 'next'];
 
@@ -177,6 +178,7 @@ function wireCameraSession() {
     hint: qs('[data-camera-hint]'),
     slots: qs('[data-photo-slots]'),
     reviewGrid: qs('[data-review-grid]'),
+    filterChips: qsa('[data-filter]'),
     shutterBtn: qs('[data-action="shutter"]'),
     tapArea: qs('[data-capture-area]'),
     retryBtn: qs('[data-action="retry-camera"]'),
@@ -393,6 +395,7 @@ async function bootstrap() {
     session,
     showScreen,
     renderResultPreview,
+    setFilter: (name) => session.setFilter(name),
     debug: {
       composeFinal,
       createDummyPhotos,
@@ -400,6 +403,7 @@ async function bootstrap() {
       checkMode4Duplication,
       renderDummy: renderDummyResult,
       checkFrames: runFrameChecks,
+      filters: { FILTERS, filterCss, normalizeFilter, setForcePixelFallback },
     },
   };
   document.documentElement.dataset.appReady = 'true';

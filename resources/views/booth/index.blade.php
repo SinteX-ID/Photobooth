@@ -165,6 +165,14 @@
             <div class="review-layout">
                 <div class="review-main">
                     <p class="body-l text-muted review-subtitle">Ketuk foto untuk ambil ulang satu foto saja.</p>
+                    <div class="filter-chips" data-filter-chips role="group" aria-label="Filter foto">
+                        <button type="button" class="filter-chip is-active" data-filter="normal" aria-pressed="true">Normal</button>
+                        <button type="button" class="filter-chip" data-filter="bw" aria-pressed="false">Hitam Putih</button>
+                        <button type="button" class="filter-chip" data-filter="sepia" aria-pressed="false">Sepia</button>
+                        <button type="button" class="filter-chip" data-filter="bright" aria-pressed="false">Cerah</button>
+                        <button type="button" class="filter-chip" data-filter="warm" aria-pressed="false">Hangat</button>
+                        <button type="button" class="filter-chip" data-filter="cool" aria-pressed="false">Dingin</button>
+                    </div>
                     <div class="review-grid" data-review-grid></div>
                 </div>
                 <div class="review-side">

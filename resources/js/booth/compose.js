@@ -4,7 +4,21 @@
  * Geometry comes from the selected frame's `layout` (canonical values are in
  * App\Support\FrameLayout). Photos are cover-cropped into rounded slots, then
  * the frame overlay PNG is drawn on top.
+ *
+ * Filtering lives in filters.js and is applied to photos only - never to the
+ * overlay. Thumbnails preview it with CSS; only this final compose does the
+ * expensive work.
  */
+
+import {
+  FILTERS,
+  normalizeFilter,
+  filterCss,
+  supportsCanvasFilter,
+  applyPixelFilterToContext,
+} from './filters.js';
+
+export { FILTERS };
 
 const DEFAULT_CANVAS = { width: 1200, height: 1800 };
 const DEFAULT_FOOTER = { x: 0, y: 1640, width: 1200, height: 160 };
@@ -16,18 +30,8 @@ const SLOT_STEP_Y = 410;
 const SLOT_OFFSET_X = 30;
 const SLOT_OFFSET_Y = 30;
 
-/** Photo filters (photos only - never the frame overlay). */
-export const FILTERS = {
-  normal: { label: 'Normal', css: 'none' },
-  bw: { label: 'Hitam Putih', css: 'grayscale(1)' },
-  sepia: { label: 'Sepia', css: 'sepia(0.85)' },
-  bright: { label: 'Cerah', css: 'brightness(1.12) contrast(1.05)' },
-  warm: { label: 'Hangat', css: 'sepia(0.25) saturate(1.25) hue-rotate(-8deg)' },
-  cool: { label: 'Dingin', css: 'saturate(1.1) hue-rotate(12deg) brightness(1.05)' },
-};
-
+/** Photo filters live in filters.js; overlay is never filtered. */
 const overlayCache = new Map();
-let canvasFilterSupport = null;
 
 function defaultSlots() {
   const slots = [];
@@ -87,76 +91,6 @@ export function photoIndexForSlot(slotIndex, mode) {
   return Number(mode) === 8 ? slotIndex : Math.floor(slotIndex / 2);
 }
 
-function supportsCanvasFilter() {
-  if (canvasFilterSupport !== null) return canvasFilterSupport;
-  try {
-    const ctx = document.createElement('canvas').getContext('2d');
-    canvasFilterSupport = Boolean(ctx) && typeof ctx.filter === 'string';
-  } catch {
-    canvasFilterSupport = false;
-  }
-  return canvasFilterSupport;
-}
-
-function clampChannel(value) {
-  return Math.max(0, Math.min(255, Math.round(value)));
-}
-
-function applyPixelFilter(ctx, name, width, height) {
-  let image;
-  try {
-    image = ctx.getImageData(0, 0, width, height);
-  } catch (error) {
-    console.warn('[compose] Pixel filter fallback failed', error);
-    return;
-  }
-  const data = image.data;
-
-  for (let i = 0; i < data.length; i += 4) {
-    const r = data[i];
-    const g = data[i + 1];
-    const b = data[i + 2];
-
-    switch (name) {
-      case 'bw': {
-        const value = 0.299 * r + 0.587 * g + 0.114 * b;
-        data[i] = value;
-        data[i + 1] = value;
-        data[i + 2] = value;
-        break;
-      }
-      case 'sepia': {
-        data[i] = clampChannel((0.393 * r) + (0.769 * g) + (0.189 * b));
-        data[i + 1] = clampChannel((0.349 * r) + (0.686 * g) + (0.168 * b));
-        data[i + 2] = clampChannel((0.272 * r) + (0.534 * g) + (0.131 * b));
-        break;
-      }
-      case 'bright': {
-        data[i] = clampChannel((r * 1.12) + 10);
-        data[i + 1] = clampChannel((g * 1.12) + 10);
-        data[i + 2] = clampChannel((b * 1.12) + 10);
-        break;
-      }
-      case 'warm': {
-        data[i] = clampChannel((r * 1.1) + 8);
-        data[i + 1] = clampChannel(g * 1.02);
-        data[i + 2] = clampChannel(b * 0.88);
-        break;
-      }
-      case 'cool': {
-        data[i] = clampChannel(r * 0.92);
-        data[i + 1] = clampChannel(g * 1.02);
-        data[i + 2] = clampChannel((b * 1.12) + 6);
-        break;
-      }
-      default:
-        return;
-    }
-  }
-
-  ctx.putImageData(image, 0, 0);
-}
-
 function roundedRectPath(ctx, x, y, width, height, radius) {
   const r = Math.max(0, Math.min(radius, width / 2, height / 2));
   ctx.beginPath();
@@ -204,13 +138,17 @@ function renderSlotPhoto(photo, slot, filterName) {
   ctx.fillStyle = '#14102A';
   ctx.fillRect(0, 0, width, height);
 
-  const filter = FILTERS[filterName]?.css || 'none';
-  const nativeFilter = supportsCanvasFilter();
+  const filter = filterCss(filterName);
 
-  if (nativeFilter && filter !== 'none') ctx.filter = filter;
-  drawCover(ctx, photo, 0, 0, width, height);
-  if (nativeFilter) ctx.filter = 'none';
-  if (!nativeFilter && filter !== 'none') applyPixelFilter(ctx, filterName, width, height);
+  if (supportsCanvasFilter()) {
+    if (filter !== 'none') ctx.filter = filter;
+    drawCover(ctx, photo, 0, 0, width, height);
+    ctx.filter = 'none';
+  } else {
+    drawCover(ctx, photo, 0, 0, width, height);
+    // Pixel loop runs only on the small slot canvas, never the full photo.
+    applyPixelFilterToContext(ctx, filterName, width, height);
+  }
 
   return canvas;
 }
@@ -275,7 +213,7 @@ function drawBusinessName(ctx, text, footer, canvas) {
  */
 export async function composeFinal(photoCanvases, frame, options = {}) {
   const mode = Number(options.mode) === 8 ? 8 : 4;
-  const filter = options.filter || 'normal';
+  const filter = normalizeFilter(options.filter);
   const businessName = String(options.businessName || '').trim();
   const { canvas, footer, slots } = resolveLayout(frame);
 
@@ -292,15 +230,23 @@ export async function composeFinal(photoCanvases, frame, options = {}) {
   ctx.fillRect(0, 0, output.width, output.height);
 
   const photos = Array.from(photoCanvases || []);
+  // Mode 4 draws each row twice, so filter each photo/size once and reuse it.
+  const renderedCache = new Map();
 
   slots.forEach((slot) => {
-    const photo = photos[photoIndexForSlot(slot.index, mode)] || null;
+    const photoIndex = photoIndexForSlot(slot.index, mode);
+    const photo = photos[photoIndex] || null;
     ctx.save();
     roundedRectPath(ctx, slot.x, slot.y, slot.width, slot.height, slot.radius);
     ctx.clip();
 
     if (photo) {
-      const rendered = renderSlotPhoto(photo, slot, filter);
+      const key = `${photoIndex}:${Math.round(slot.width)}x${Math.round(slot.height)}:${filter}`;
+      let rendered = renderedCache.get(key);
+      if (rendered === undefined) {
+        rendered = renderSlotPhoto(photo, slot, filter);
+        renderedCache.set(key, rendered);
+      }
       if (rendered) ctx.drawImage(rendered, slot.x, slot.y, rendered.width, rendered.height);
     } else {
       ctx.fillStyle = '#1B1533';
