@@ -1,5 +1,6 @@
 import { state, setState, resetPhotos, totalPhotos } from './state.js';
 import { createCaptureSession } from './session.js';
+import { composeFinal, createDummyPhotos, checkFrameOverlay, checkMode4Duplication } from './compose.js';
 
 const SCREENS = ['welcome', 'count', 'frame', 'camera', 'next'];
 
@@ -195,8 +196,136 @@ function wireCameraSession() {
   return createCaptureSession(ui, {
     onLeaveToNext: () => {
       showScreen('next');
+      renderResultPreview();
     },
   });
+}
+
+let composeRun = 0;
+
+function setResultStatus(message) {
+  const el = qs('[data-result-status]');
+  if (!el) return;
+  el.textContent = Array.isArray(message) ? message.join('\n') : String(message);
+}
+
+function showComposedResult(canvas) {
+  const preview = qs('[data-result-preview]');
+  if (!preview) return;
+  preview.replaceChildren(canvas);
+  state.composed = canvas;
+  setResultStatus([
+    `Kanvas: ${canvas.width}x${canvas.height}`,
+    `Mode: ${state.mode} · Filter: ${state.filter}`,
+    `Frame: ${state.frame?.name || '-'}`,
+  ]);
+}
+
+async function renderResultPreview() {
+  const preview = qs('[data-result-preview]');
+  if (!preview) return;
+  const run = ++composeRun;
+
+  if (!state.frame) {
+    preview.innerHTML = '<p class="result-loading">Pilih frame dulu.</p>';
+    setResultStatus('Frame belum dipilih.');
+    return;
+  }
+
+  preview.innerHTML = '<p class="result-loading">Menyusun hasil...</p>';
+
+  try {
+    const canvas = await composeFinal(state.photos, state.frame, {
+      mode: state.mode,
+      filter: state.filter,
+      businessName: state.settings.business_name || '',
+    });
+    if (run !== composeRun) return;
+    showComposedResult(canvas);
+  } catch (error) {
+    console.error('[compose] Gagal menyusun hasil', error);
+    if (run !== composeRun) return;
+    preview.innerHTML = '<p class="result-loading">Gagal menyusun hasil. Coba lagi.</p>';
+    setResultStatus(`Error: ${error?.message || error}`);
+  }
+}
+
+async function renderDummyResult(mode) {
+  if (!state.frame) {
+    setResultStatus('Pilih frame dulu di layar frame.');
+    return;
+  }
+
+  const run = ++composeRun;
+  const preview = qs('[data-result-preview]');
+  if (preview) preview.innerHTML = '<p class="result-loading">Menyusun dummy...</p>';
+
+  try {
+    const canvas = await composeFinal(createDummyPhotos(mode), state.frame, {
+      mode,
+      filter: state.filter,
+      businessName: state.settings.business_name || '',
+    });
+    if (run !== composeRun) return;
+    showComposedResult(canvas);
+
+    if (Number(mode) === 8) {
+      setResultStatus([
+        'Dummy 8: 8 pose unik (row*2+col).',
+        `Kanvas: ${canvas.width}x${canvas.height}`,
+        `Frame: ${state.frame.name}`,
+      ]);
+    } else {
+      const issues = checkMode4Duplication(canvas, state.frame);
+      setResultStatus(issues.length
+        ? ['Dummy 4: GAGAL', ...issues]
+        : ['Dummy 4: OK - kolom kiri = kanan.', `Kanvas: ${canvas.width}x${canvas.height}`]);
+    }
+  } catch (error) {
+    console.error('[compose] Dummy gagal', error);
+    if (run !== composeRun) return;
+    setResultStatus(`Error dummy: ${error?.message || error}`);
+  }
+}
+
+async function runFrameChecks() {
+  if (!state.frames.length) {
+    setResultStatus('Belum ada frame aktif.');
+    return;
+  }
+
+  setResultStatus('Memeriksa overlay 6 frame...');
+
+  const results = [];
+  for (const frame of state.frames) {
+    // Sequential keeps memory pressure low on iPad.
+    results.push(await checkFrameOverlay(frame));
+  }
+
+  setResultStatus(results.map((result) => (
+    result.ok ? `OK    ${result.name}` : `GAGAL ${result.name}: ${result.issues.join('; ')}`
+  )));
+
+  console.table(results.map((result) => ({
+    frame: result.name,
+    ok: result.ok,
+    issues: result.issues.join('; '),
+  })));
+}
+
+function wireResultScreen() {
+  qs('[data-action="toggle-result-debug"]')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    const panel = qs('[data-result-panel]');
+    if (!panel) return;
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden && !state.composed) setResultStatus('Belum ada hasil.');
+  });
+
+  qs('[data-action="dummy-4"]')?.addEventListener('click', (e) => { e.preventDefault(); renderDummyResult(4); });
+  qs('[data-action="dummy-8"]')?.addEventListener('click', (e) => { e.preventDefault(); renderDummyResult(8); });
+  qs('[data-action="compose-again"]')?.addEventListener('click', (e) => { e.preventDefault(); renderResultPreview(); });
+  qs('[data-action="check-frames"]')?.addEventListener('click', (e) => { e.preventDefault(); runFrameChecks(); });
 }
 
 function wireNavigation(session) {
@@ -237,10 +366,12 @@ function wireNavigation(session) {
     await session.open();
   });
 
-  qs('[data-action="back-to-review"]')?.addEventListener('click', async () => {
-    showScreen('camera');
-    await session.open();
-    session.showReview();
+  qsa('[data-action="back-to-review"]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      showScreen('camera');
+      await session.open();
+      session.showReview();
+    });
   });
 }
 
@@ -254,9 +385,23 @@ async function bootstrap() {
 
   const session = wireCameraSession();
   wireNavigation(session);
+  wireResultScreen();
   await loadBootData();
 
-  window.__photobooth = { state, session, showScreen };
+  window.__photobooth = {
+    state,
+    session,
+    showScreen,
+    renderResultPreview,
+    debug: {
+      composeFinal,
+      createDummyPhotos,
+      checkFrameOverlay,
+      checkMode4Duplication,
+      renderDummy: renderDummyResult,
+      checkFrames: runFrameChecks,
+    },
+  };
   document.documentElement.dataset.appReady = 'true';
 }
 

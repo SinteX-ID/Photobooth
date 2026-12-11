@@ -9,6 +9,8 @@ export const state = {
   video: null,
   // { mimeType, extension, size, duration, capped, audio } once a take is final.
   videoInfo: null,
+  // Composed 1200x1800 result canvas for the result screen / upload phase.
+  composed: null,
   filter: 'normal',
   settings: {
     countdown_seconds: 3,
@@ -45,4 +47,5 @@ export function totalPhotos() {
 export function resetPhotos() {
   state.photos = [];
   state.capture.targetIndex = null;
+  state.composed = null;
 }

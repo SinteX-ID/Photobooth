@@ -181,15 +181,46 @@
         </div>
     </section>
 
-    {{-- Next placeholder --}}
-    <section class="screen screen-next" data-screen="next" hidden>
-        <div class="placeholder-card">
-            <p class="eyebrow">Langkah berikutnya</p>
-            <h2 class="screen-title">Filter & frame siap dilanjutkan</h2>
-            <p class="body-l text-muted">Foto sudah tersimpan di state. Tahap filter/video akan dilanjutkan berikutnya.</p>
-            <div class="placeholder-actions">
-                <x-btn variant="secondary" data-action="back-to-review">Kembali ke review</x-btn>
+    {{-- Screen 5: Result --}}
+    <section class="screen screen-result" data-screen="next" hidden>
+        <div class="screen-header screen-header-compact">
+            <x-btn variant="ghost" class="btn-back" data-action="back-to-review">Kembali</x-btn>
+            <div class="screen-header-center">
+                <p class="eyebrow">Hasil sesi</p>
+                <h2 class="screen-title">Hasil foto kamu</h2>
             </div>
+            <div class="camera-operator">
+                <button type="button" class="btn-icon" data-action="toggle-result-debug" aria-label="Menu operator" title="Menu operator">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zm8 3.5l-1.8-.7a6.8 6.8 0 00-.7-1.7l.8-1.8-1.4-1.4-1.8.8c-.5-.3-1.1-.5-1.7-.7L13 4h-2l-.4 1.8c-.6.2-1.2.4-1.7.7l-1.8-.8-1.4 1.4.8 1.8c-.3.5-.5 1.1-.7 1.7L4 11v2l1.8.4c.2.6.4 1.2.7 1.7l-.8 1.8 1.4 1.4 1.8-.8c.5.3 1.1.5 1.7.7L11 20h2l.4-1.8c.6-.2 1.2-.4 1.7-.7l1.8.8 1.4-1.4-.8-1.8c.3-.5.5-1.1.7-1.7L20 13v-2z" stroke="currentColor" stroke-width="1.5"/></svg>
+                </button>
+                <div class="camera-operator-panel result-operator-panel" data-result-panel hidden>
+                    <p class="field-label">Debug komposisi</p>
+                    <p class="video-debug-meta" data-result-status>Belum ada hasil.</p>
+                    <div class="result-debug-actions">
+                        <x-btn variant="secondary" class="btn-sm" data-action="dummy-4">Dummy 4</x-btn>
+                        <x-btn variant="secondary" class="btn-sm" data-action="dummy-8">Dummy 8</x-btn>
+                        <x-btn variant="secondary" class="btn-sm" data-action="compose-again">Susun ulang</x-btn>
+                        <x-btn variant="secondary" class="btn-sm" data-action="check-frames">Cek 6 frame</x-btn>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="result-layout">
+            <div class="result-preview-wrap">
+                <div class="result-preview" data-result-preview aria-live="polite">
+                    <p class="result-loading" data-result-loading>Menyusun hasil...</p>
+                </div>
+            </div>
+            <aside class="result-side">
+                <div class="review-actions-card">
+                    <h3 class="card-title">Hasil siap</h3>
+                    <p class="card-desc">Foto sudah disusun ke dalam frame pilihanmu.</p>
+                    <div class="review-actions">
+                        <x-btn variant="secondary" data-action="back-to-review">Kembali ke review</x-btn>
+                    </div>
+                </div>
+            </aside>
         </div>
     </section>
 </div>
