@@ -1,0 +1,196 @@
+@extends('layouts.booth')
+
+@section('content')
+<div class="app-root" id="boothApp">
+    {{-- Screen 1: Welcome --}}
+    <section class="screen screen-welcome is-active" data-screen="welcome">
+        <div class="welcome-hero">
+            <div class="welcome-brandmark">
+                <span class="welcome-logo-dot" aria-hidden="true"></span>
+                <span class="welcome-logo-text">PHOTOBOOTH</span>
+            </div>
+            <p class="welcome-kicker">Abadikan momen seru kamu</p>
+            <h1 class="display welcome-title"><span data-bind="business-name">Nama Usaha</span></h1>
+            <p class="body-l text-muted welcome-tagline">Pilih gaya, ambil foto, dan bawa pulang hasilnya.</p>
+            <div class="welcome-actions">
+                <x-btn variant="primary" data-action="start">Mulai</x-btn>
+                <p class="welcome-note">Sentuh layar untuk memulai</p>
+            </div>
+        </div>
+        <div class="welcome-strips" aria-hidden="true">
+            <div class="mini-strip mini-strip-a"></div>
+            <div class="mini-strip mini-strip-b"></div>
+            <div class="mini-strip mini-strip-c"></div>
+        </div>
+    </section>
+
+    {{-- Screen 2: Pilih jumlah --}}
+    <section class="screen screen-count" data-screen="count" hidden>
+        <div class="screen-header">
+            <x-btn variant="ghost" class="btn-back" data-action="back-to-welcome">Kembali</x-btn>
+            <div class="screen-header-center">
+                <p class="eyebrow">Pilih jumlah foto</p>
+                <h2 class="screen-title">Mau berapa gaya?</h2>
+            </div>
+            <div class="screen-header-spacer"></div>
+        </div>
+
+        <div class="count-grid">
+            <x-card class="count-card" data-mode="4" :selected="false">
+                <div class="count-preview count-preview-4" aria-hidden="true">
+                    <div class="sheet-mock sheet-mock-4">
+                        <span></span><span></span><span></span><span></span>
+                    </div>
+                </div>
+                <div class="count-card-body">
+                    <span class="badge">4 FOTO</span>
+                    <h3 class="card-title">Strip Kembar</h3>
+                    <p class="card-desc">4 pose, hasil dicetak 2 strip kembar.</p>
+                </div>
+            </x-card>
+
+            <x-card class="count-card" data-mode="8" :selected="false">
+                <div class="count-preview count-preview-8" aria-hidden="true">
+                    <div class="sheet-mock sheet-mock-8">
+                        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                    </div>
+                </div>
+                <div class="count-card-body">
+                    <span class="badge badge-info">8 FOTO</span>
+                    <h3 class="card-title">8 Pose Unik</h3>
+                    <p class="card-desc">8 pose berbeda dalam satu lembar foto.</p>
+                </div>
+            </x-card>
+        </div>
+
+        <div class="screen-footer">
+            <x-step-dots :current="1" :total="4" />
+            <x-btn variant="primary" data-action="to-frame" disabled>Lanjut</x-btn>
+        </div>
+    </section>
+
+    {{-- Screen 3: Pilih frame --}}
+    <section class="screen screen-frame" data-screen="frame" hidden>
+        <div class="screen-header">
+            <x-btn variant="ghost" class="btn-back" data-action="back-to-count">Kembali</x-btn>
+            <div class="screen-header-center">
+                <p class="eyebrow">Pilih frame</p>
+                <h2 class="screen-title">Pilih gaya bingkai</h2>
+            </div>
+            <div class="screen-header-spacer"></div>
+        </div>
+
+        <div class="frame-grid" id="frameGrid" aria-live="polite">
+            <div class="frame-loading text-muted">Memuat frame...</div>
+        </div>
+
+        <div class="screen-footer">
+            <x-step-dots :current="2" :total="4" />
+            <x-btn variant="primary" data-action="to-camera" disabled>Mulai Foto</x-btn>
+        </div>
+    </section>
+
+    {{-- Screen 4a / 4b: Camera + Review --}}
+    <section class="screen screen-camera" data-screen="camera" hidden>
+        <div class="screen-header screen-header-compact">
+            <x-btn variant="ghost" class="btn-back" data-action="back-to-frame">Kembali</x-btn>
+            <div class="screen-header-center">
+                <p class="eyebrow">Ambil foto</p>
+                <h2 class="screen-title">Siap bergaya</h2>
+            </div>
+            <div class="camera-operator">
+                <button type="button" class="btn-icon" data-action="toggle-operator" aria-label="Menu operator" title="Menu operator">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zm8 3.5l-1.8-.7a6.8 6.8 0 00-.7-1.7l.8-1.8-1.4-1.4-1.8.8c-.5-.3-1.1-.5-1.7-.7L13 4h-2l-.4 1.8c-.6.2-1.2.4-1.7.7l-1.8-.8-1.4 1.4.8 1.8c-.3.5-.5 1.1-.7 1.7L4 11v2l1.8.4c.2.6.4 1.2.7 1.7l-.8 1.8 1.4 1.4 1.8-.8c.5.3 1.1.5 1.7.7L11 20h2l.4-1.8c.6-.2 1.2-.4 1.7-.7l1.8.8 1.4-1.4-.8-1.8c.3-.5.5-1.1.7-1.7L20 13v-2z" stroke="currentColor" stroke-width="1.5"/></svg>
+                </button>
+                <div class="camera-operator-panel" data-operator-panel hidden>
+                    <label class="field-label" for="cameraSelect">Kamera</label>
+                    <select id="cameraSelect" class="input camera-select" data-camera-select>
+                        <option value="">Kamera otomatis</option>
+                    </select>
+                    <div class="video-debug" data-video-debug>
+                        <p class="field-label">Video sesi (debug)</p>
+                        <p class="video-debug-meta" data-video-debug-meta>Video: belum ada</p>
+                        <video class="video-debug-preview" data-video-debug-preview controls playsinline muted hidden></video>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- 4a camera --}}
+        <div class="camera-stage" data-camera-stage>
+            <div class="camera-layout">
+                <div class="camera-preview-wrap" data-capture-area data-capture-state="idle">
+                    <div class="camera-preview-frame">
+                        <video class="camera-preview" data-camera-video autoplay playsinline muted></video>
+                        <div class="camera-preview-overlay">
+                            <div class="camera-topbar">
+                                <span class="pill photo-pill" data-photo-pill>Foto 1 dari 4</span>
+                            </div>
+
+                            <div class="countdown-wrap" data-countdown-wrap hidden>
+                                <svg class="countdown-ring" viewBox="0 0 120 120" aria-hidden="true">
+                                    <circle class="countdown-ring-track" cx="60" cy="60" r="54"></circle>
+                                    <circle class="countdown-ring-progress" cx="60" cy="60" r="54" data-countdown-ring></circle>
+                                </svg>
+                                <div class="countdown-number" data-countdown-number>3</div>
+                            </div>
+
+                            <div class="camera-error" data-camera-error hidden>
+                                <div class="camera-error-card">
+                                    <p class="camera-error-title" data-error-title>Kamera bermasalah</p>
+                                    <p class="camera-error-message" data-error-message>Pesan error.</p>
+                                    <x-btn variant="primary" class="btn-sm" data-action="retry-camera">Coba lagi</x-btn>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="camera-flash" data-camera-flash aria-hidden="true"></div>
+                    </div>
+                    <p class="camera-hint" data-camera-hint>Ketuk layar untuk foto</p>
+                </div>
+
+                <div class="camera-side">
+                    <div class="camera-slots" data-photo-slots aria-label="Slot foto"></div>
+                    <div class="camera-actions">
+                        <button type="button" class="shutter-btn" data-action="shutter" aria-label="Ambil foto">
+                            <span class="shutter-btn-inner"></span>
+                        </button>
+                        <p class="camera-action-label">Ambil foto</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- 4b review --}}
+        <div class="review-stage" data-review-stage hidden>
+            <div class="review-layout">
+                <div class="review-main">
+                    <p class="body-l text-muted review-subtitle">Ketuk foto untuk ambil ulang satu foto saja.</p>
+                    <div class="review-grid" data-review-grid></div>
+                </div>
+                <div class="review-side">
+                    <div class="review-actions-card">
+                        <h3 class="card-title">Hasil foto</h3>
+                        <p class="card-desc">Kalau sudah cocok, lanjut ke langkah berikutnya.</p>
+                        <div class="review-actions">
+                            <x-btn variant="secondary" data-action="retake-all">Ulang semua</x-btn>
+                            <x-btn variant="primary" data-action="next-after-review">Lanjut</x-btn>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {{-- Next placeholder --}}
+    <section class="screen screen-next" data-screen="next" hidden>
+        <div class="placeholder-card">
+            <p class="eyebrow">Langkah berikutnya</p>
+            <h2 class="screen-title">Filter & frame siap dilanjutkan</h2>
+            <p class="body-l text-muted">Foto sudah tersimpan di state. Tahap filter/video akan dilanjutkan berikutnya.</p>
+            <div class="placeholder-actions">
+                <x-btn variant="secondary" data-action="back-to-review">Kembali ke review</x-btn>
+            </div>
+        </div>
+    </section>
+</div>
+@endsection

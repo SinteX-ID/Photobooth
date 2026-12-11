@@ -1,0 +1,32 @@
+{
+	{$CADDY_GLOBAL_OPTIONS}
+}
+
+{$SERVER_NAME::80} {
+	root * /var/www/html/public
+	encode zstd gzip
+
+	# Security headers.
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+		-X-Powered-By
+	}
+
+	php_fastcgi app:9000
+	file_server
+
+	# Deny access to hidden files (except .well-known).
+	@hidden {
+		path */.*
+		not path /.well-known/*
+	}
+	respond @hidden 404
+
+	log {
+		output stdout
+		format console
+	}
+}

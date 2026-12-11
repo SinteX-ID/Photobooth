@@ -1,0 +1,54 @@
+:root {
+  /* Colors */
+  --bg: #14102A;
+  --surface: #231B45;
+  --surface-2: #2F2558;
+  --border: #4A3F7A;
+  --accent: #FF4D8D;
+  --accent-2: #FFC857;
+  --text: #FFFFFF;
+  --muted: #B8B0D9;
+  --success: #3DDC97;
+  --danger: #FF5C5C;
+
+  /* Typography */
+  --font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+  --fs-display: 72px;
+  --fs-heading-l: 44px;
+  --fs-heading-m: 32px;
+  --fs-body-l: 22px;
+  --fs-body-m: 18px;
+  --fs-caption: 14px;
+  --fs-button-l: 28px;
+  --fs-button-m: 20px;
+
+  --fw-regular: 400;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  --lh-tight: 1.1;
+  --lh-normal: 1.4;
+
+  /* Radii */
+  --radius-card: 28px;
+  --radius-pill: 36px;
+  --radius-slot: 12px;
+  --radius-sm: 12px;
+
+  /* Spacing / layout */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+
+  /* Stage */
+  --stage-width: 1280px;
+  --stage-height: 720px;
+
+  /* Effects */
+  --glow-pink: 0 10px 32px rgba(255, 77, 141, 0.45);
+  --glow-accent: 0 0 0 4px rgba(255, 77, 141, 0.25), 0 10px 32px rgba(255, 77, 141, 0.35);
+  --transition-fast: 180ms ease;
+}

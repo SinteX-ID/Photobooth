@@ -1,0 +1,35 @@
+# Git / docs / local-only
+.git
+.gitignore
+.gitattributes
+.env
+.env.*
+!.env.example
+README.md
+docs/
+design/
+tests/Visual/
+
+# Dependencies / build artifacts (rebuilt in image)
+vendor/
+node_modules/
+public/build/
+public/hot
+
+# Laravel runtime
+storage/*.key
+storage/app/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/testing/*
+storage/framework/views/*
+storage/logs/*
+bootstrap/cache/*
+
+# IDE / OS
+.idea/
+.vscode/
+*.log
+.DS_Store
+Thumbs.db
+_tmp_laravel/

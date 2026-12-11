@@ -1,0 +1,162 @@
+name: photobooth
+
+x-app-image: &app-image
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+    target: runtime
+  image: photobooth-app:local
+
+x-app-env: &app-env
+  APP_ENV: ${APP_ENV:-local}
+  APP_DEBUG: ${APP_DEBUG:-true}
+  APP_KEY: ${APP_KEY:-}
+  APP_URL: ${APP_URL:-http://photo.localhost}
+  APP_TIMEZONE: Asia/Jakarta
+  APP_LOCALE: id
+  DB_CONNECTION: mysql
+  DB_HOST: db
+  DB_PORT: 3306
+  DB_DATABASE: ${DB_DATABASE:-photobooth}
+  DB_USERNAME: ${DB_USERNAME:-photobooth}
+  DB_PASSWORD: ${DB_PASSWORD:-secret}
+  SESSION_DRIVER: file
+  CACHE_STORE: file
+  QUEUE_CONNECTION: database
+
+services:
+  app:
+    <<: *app-image
+    environment:
+      <<: *app-env
+    volumes:
+      - app_storage:/var/www/html/storage
+      - app_bootstrap_cache:/var/www/html/bootstrap/cache
+      - app_public:/var/www/html/public
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "php-fpm -t >/tmp/php-fpm-test.log 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  web:
+    image: caddy:2.10.2-alpine
+    environment:
+      SERVER_NAME: ":80"
+      CADDY_GLOBAL_OPTIONS: "auto_https off"
+    expose:
+      - "80"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - app_public:/var/www/html/public:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.photobooth.rule=Host(`photo.localhost`)"
+      - "traefik.http.routers.photobooth.entrypoints=web"
+      - "traefik.http.services.photobooth.loadbalancer.server.port=80"
+    networks:
+      - default
+      - proxy
+    restart: unless-stopped
+
+  db:
+    image: mysql:9.7.0
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-photobooth}
+      MYSQL_USER: ${DB_USERNAME:-photobooth}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootsecret}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/mysql/my.cnf:/etc/mysql/conf.d/photobooth.cnf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  worker:
+    <<: *app-image
+    command: ["php", "artisan", "queue:work", "--verbose", "--tries=3", "--timeout=120", "--sleep=3", "--max-time=3600"]
+    environment:
+      <<: *app-env
+    volumes:
+      - app_storage:/var/www/html/storage
+      - app_bootstrap_cache:/var/www/html/bootstrap/cache
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "php artisan queue:monitor default --max=100 >/tmp/queue-monitor.log 2>&1 || pgrep -f 'queue:work' >/dev/null"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  scheduler:
+    <<: *app-image
+    command: ["php", "artisan", "schedule:work"]
+    environment:
+      <<: *app-env
+    volumes:
+      - app_storage:/var/www/html/storage
+      - app_bootstrap_cache:/var/www/html/bootstrap/cache
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'schedule:work' >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  node:
+    image: node:22.22.0-alpine
+    working_dir: /var/www/html
+    profiles: ["dev", "build"]
+    volumes:
+      - ./:/var/www/html
+      - node_modules:/var/www/html/node_modules
+    command: ["sh", "-c", "npm install && npm run dev -- --host 0.0.0.0 --port 5173"]
+    ports:
+      - "5173:5173"
+    restart: unless-stopped
+
+volumes:
+  db_data:
+  app_storage:
+  app_bootstrap_cache:
+  app_public:
+  caddy_data:
+  caddy_config:
+  node_modules:
+
+networks:
+  proxy:
+    external: true

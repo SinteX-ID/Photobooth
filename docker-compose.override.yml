@@ -1,0 +1,88 @@
+﻿# Dev overrides (auto-loaded by `docker compose`).
+services:
+  app:
+    build:
+      target: runtime
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://photo.localhost
+    volumes:
+      - ./:/var/www/html
+      - ./public:/var/www/html/public
+      - app_storage:/var/www/html/storage
+      - app_bootstrap_cache:/var/www/html/bootstrap/cache
+
+  web:
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./:/var/www/html:ro
+      - ./public:/var/www/html/public:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.photobooth.rule=Host(`photo.localhost`)"
+      - "traefik.http.routers.photobooth.entrypoints=web"
+      - "traefik.http.services.photobooth.loadbalancer.server.port=80"
+    networks:
+      - default
+      - proxy
+
+  db:
+    ports:
+      - "127.0.0.1:3306:3306"
+
+  phpmyadmin:
+    image: phpmyadmin:5.2.3-apache
+    profiles: ["dev"]
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      PMA_USER: ${DB_USERNAME:-photobooth}
+      PMA_PASSWORD: ${DB_PASSWORD:-secret}
+      PMA_ABSOLUTE_URI: http://db.photo.localhost/
+      UPLOAD_LIMIT: 64M
+    expose:
+      - "80"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/ >/dev/null || wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.photobooth-pma.rule=Host(`db.photo.localhost`)"
+      - "traefik.http.routers.photobooth-pma.entrypoints=web"
+      - "traefik.http.services.photobooth-pma.loadbalancer.server.port=80"
+    networks:
+      - default
+      - proxy
+    restart: unless-stopped
+
+  worker:
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+    volumes:
+      - ./:/var/www/html
+      - app_storage:/var/www/html/storage
+      - app_bootstrap_cache:/var/www/html/bootstrap/cache
+
+  scheduler:
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+    volumes:
+      - ./:/var/www/html
+      - app_storage:/var/www/html/storage
+      - app_bootstrap_cache:/var/www/html/bootstrap/cache
+
+  node:
+    profiles: ["dev", "build"]
