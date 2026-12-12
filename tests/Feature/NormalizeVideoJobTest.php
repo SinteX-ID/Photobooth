@@ -6,6 +6,7 @@ use App\Jobs\NormalizeVideo;
 use App\Models\BoothSession;
 use App\Models\Frame;
 use App\Models\Setting;
+use App\Support\CommandRunner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -41,8 +42,8 @@ class NormalizeVideoJobTest extends TestCase
             'expires_at' => now()->addDays(7),
         ]);
 
-        $this->runner = new FakeCommandRunner();
-        $this->app->instance(\App\Support\CommandRunner::class, $this->runner);
+        $this->runner = new FakeCommandRunner;
+        $this->app->instance(CommandRunner::class, $this->runner);
     }
 
     public function test_it_normalizes_video_and_replaces_the_original(): void
