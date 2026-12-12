@@ -3,6 +3,7 @@ import { createCaptureSession } from './session.js';
 import { composeFinal, createDummyPhotos, checkFrameOverlay, checkMode4Duplication } from './compose.js';
 import { FILTERS, filterCss, normalizeFilter, setForcePixelFallback } from './filters.js';
 import { uploadSession, retryUpload, hasPendingUpload } from './upload.js';
+import { renderQr, clearQr } from './qr.js';
 
 const SCREENS = ['welcome', 'count', 'frame', 'camera', 'next'];
 
@@ -206,6 +207,8 @@ function wireCameraSession() {
 }
 
 let composeRun = 0;
+let captureSession = null;
+let printCopies = 1;
 
 function setResultStatus(message) {
   const el = qs('[data-result-status]');
@@ -331,6 +334,192 @@ async function retryUploadNow() {
   }
 }
 
+function downloadBaseUrl() {
+  const configured = String(state.settings.public_base_url || '').trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  if (typeof window !== 'undefined' && window.location?.origin) return window.location.origin;
+  return '';
+}
+
+function downloadUrlFor(code) {
+  const base = downloadBaseUrl();
+  return code && base ? `${base}/d/${code}` : '';
+}
+
+function currentVideoStatus() {
+  const fromServer = state.upload?.videoStatus;
+  if (fromServer) return fromServer;
+  return state.video ? 'pending' : 'none';
+}
+
+function videoPlaybackUrl() {
+  try {
+    return captureSession?.recorder?.getInfo()?.url || '';
+  } catch {
+    return '';
+  }
+}
+
+function videoSecondsLabel() {
+  const seconds = Math.round(Number(state.videoInfo?.duration) || 0);
+  return seconds > 0 ? `${seconds} dtk` : '';
+}
+
+function setPrintCopies(next) {
+  printCopies = Math.min(4, Math.max(1, Number(next) || 1));
+
+  const value = qs('[data-print-copies]');
+  if (value) value.textContent = String(printCopies);
+
+  qsa('[data-action="copies-minus"]').forEach((btn) => { btn.disabled = printCopies <= 1; });
+  qsa('[data-action="copies-plus"]').forEach((btn) => { btn.disabled = printCopies >= 4; });
+}
+
+function renderResultQr(saved, code) {
+  const qr = qs('[data-result-qr]');
+  if (!qr) return;
+
+  const target = saved ? downloadUrlFor(code) : '';
+
+  if (target) {
+    if (qr.dataset.qrText !== target) renderQr(qr, target);
+    return;
+  }
+
+  clearQr(qr);
+  const placeholder = document.createElement('span');
+  placeholder.className = 'result-qr-placeholder';
+  placeholder.dataset.resultQrPlaceholder = '';
+  placeholder.textContent = state.upload.status === 'failed' ? 'QR belum tersedia' : 'Menyiapkan QR...';
+  qr.appendChild(placeholder);
+}
+
+function renderResultUi() {
+  const upload = state.upload;
+  const saved = upload.status === 'saved' && Boolean(upload.code);
+  const status = currentVideoStatus();
+  const hasVideo = Boolean(state.video) || status !== 'none';
+
+  qsa('[data-action="result-retake"], [data-action="result-done"]').forEach((btn) => {
+    btn.disabled = !saved;
+  });
+
+  const codeEl = qs('[data-result-code]');
+  if (codeEl) codeEl.textContent = upload.code || '—';
+
+  const hint = qs('[data-result-qr-hint]');
+  if (hint) {
+    if (saved) hint.textContent = 'Buka kamera ponsel lalu arahkan ke QR.';
+    else if (upload.status === 'failed') hint.textContent = 'Foto belum tersimpan. Coba lagi.';
+    else hint.textContent = 'Tautan aktif setelah foto tersimpan.';
+  }
+
+  renderResultQr(saved, upload.code);
+
+  const retention = qs('[data-result-retention-days]');
+  if (retention) {
+    const days = Math.max(1, Number(state.settings.retention_days) || 7);
+    retention.textContent = String(days);
+  }
+
+  const videoChip = qs('[data-result-video-chip]');
+  if (videoChip) {
+    videoChip.hidden = !hasVideo;
+    const duration = videoSecondsLabel();
+    videoChip.textContent = duration ? `Video ${duration}` : 'Video sesi';
+  }
+
+  const videoCard = qs('[data-result-video-card]');
+  if (videoCard) videoCard.hidden = !hasVideo;
+
+  const thumb = qs('[data-result-video-thumb]');
+  if (thumb) {
+    if (!hasVideo) {
+      thumb.removeAttribute('src');
+    } else if (!thumb.getAttribute('src')) {
+      const source = state.photos.find(Boolean) || state.composed;
+      if (source && typeof source.toDataURL === 'function') {
+        thumb.src = source.toDataURL('image/jpeg', 0.72);
+      }
+    }
+  }
+
+  const meta = qs('[data-result-video-meta]');
+  if (meta) meta.textContent = videoSecondsLabel() || 'Video sesi';
+
+  const videoState = qs('[data-result-video-status]');
+  if (videoState) {
+    if (status === 'pending') videoState.textContent = 'Sedang diproses di server. Bisa diunduh beberapa saat lagi.';
+    else if (status === 'failed') videoState.textContent = 'Video gagal diproses. Foto tetap bisa diunduh.';
+    else if (status === 'ready') videoState.textContent = 'Siap diunduh lewat tautan.';
+    else videoState.textContent = 'Siap diputar.';
+  }
+
+  const playBtn = qs('[data-action="play-video"]');
+  if (playBtn) playBtn.disabled = !videoPlaybackUrl();
+}
+
+function goToReview() {
+  captureSession?.leave();
+  captureSession?.showReview();
+  showScreen('camera');
+}
+
+function closeVideoModal() {
+  const modal = qs('[data-video-modal]');
+  const player = qs('[data-video-player]');
+
+  if (player) {
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+  }
+
+  if (modal?.open) modal.close();
+}
+
+function openVideoModal() {
+  const modal = qs('[data-video-modal]');
+  const player = qs('[data-video-player]');
+  const url = videoPlaybackUrl();
+
+  if (!modal || !player || !url) return;
+
+  player.src = url;
+  if (typeof modal.showModal === 'function') modal.showModal();
+  else modal.hidden = false;
+
+  player.play().catch(() => {});
+}
+
+function finishSession() {
+  if (state.upload.status !== 'saved') return;
+
+  closeVideoModal();
+  captureSession?.leave();
+  captureSession?.recorder?.cancel();
+  captureSession?.setFilter('normal');
+
+  setState({
+    mode: 4,
+    frame: null,
+    photos: [],
+    video: null,
+    videoInfo: null,
+    composed: null,
+  });
+  resetPhotos();
+  setSelectedMode(4);
+  setPrintCopies(state.settings.print_copies_default || 1);
+
+  const preview = qs('[data-result-preview]');
+  if (preview) preview.innerHTML = '<p class="result-loading">Menyusun hasil...</p>';
+
+  setResultStatus('Belum ada hasil.');
+  renderUploadUi();
+  showScreen('welcome');
+}
+
 function renderUploadUi() {
   const root = qs('[data-upload-status]');
   if (!root) return;
@@ -348,7 +537,7 @@ function renderUploadUi() {
 
   if (text) {
     if (upload.status === 'uploading') text.textContent = `Menyimpan foto... ${percent}%`;
-    else if (upload.status === 'saved') text.textContent = 'Foto tersimpan. Siap dibagikan.';
+    else if (upload.status === 'saved') text.textContent = 'Foto tersimpan. QR siap dipindai.';
     else if (upload.status === 'failed') text.textContent = `Gagal menyimpan. ${upload.error || ''}`.trim();
     else text.textContent = 'Menyiapkan hasil...';
   }
@@ -360,6 +549,8 @@ function renderUploadUi() {
     code.hidden = !saved;
     code.textContent = saved ? `Kode unduhan: ${upload.code}` : '';
   }
+
+  renderResultUi();
 }
 
 async function renderDummyResult(mode) {
@@ -439,6 +630,37 @@ function wireResultScreen() {
   qs('[data-action="compose-again"]')?.addEventListener('click', (e) => { e.preventDefault(); renderResultPreview(); });
   qs('[data-action="retry-upload"]')?.addEventListener('click', (e) => { e.preventDefault(); retryUploadNow(); });
   qs('[data-action="check-frames"]')?.addEventListener('click', (e) => { e.preventDefault(); runFrameChecks(); });
+
+  qs('[data-action="result-retake"]')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (state.upload.status !== 'saved') return;
+    goToReview();
+  });
+  qs('[data-action="result-done"]')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    finishSession();
+  });
+
+  qs('[data-action="copies-minus"]')?.addEventListener('click', (e) => { e.preventDefault(); setPrintCopies(printCopies - 1); });
+  qs('[data-action="copies-plus"]')?.addEventListener('click', (e) => { e.preventDefault(); setPrintCopies(printCopies + 1); });
+  qs('[data-action="print"]')?.addEventListener('click', (e) => { e.preventDefault(); });
+
+  qs('[data-action="play-video"]')?.addEventListener('click', (e) => { e.preventDefault(); openVideoModal(); });
+  qs('[data-action="close-video"]')?.addEventListener('click', (e) => { e.preventDefault(); closeVideoModal(); });
+
+  const modal = qs('[data-video-modal]');
+  modal?.addEventListener('click', (e) => {
+    if (e.target === modal) closeVideoModal();
+  });
+  modal?.addEventListener('close', () => {
+    const player = qs('[data-video-player]');
+    if (!player) return;
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+  });
+
+  setPrintCopies(printCopies);
 }
 
 function wireNavigation(session) {
@@ -480,10 +702,9 @@ function wireNavigation(session) {
   });
 
   qsa('[data-action="back-to-review"]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      showScreen('camera');
-      await session.open();
-      session.showReview();
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      goToReview();
     });
   });
 }
@@ -496,17 +717,18 @@ async function bootstrap() {
   renderBusinessName();
   setSelectedMode(state.mode);
 
-  const session = wireCameraSession();
-  wireNavigation(session);
+  captureSession = wireCameraSession();
+  wireNavigation(captureSession);
   wireResultScreen();
   await loadBootData();
+  setPrintCopies(state.settings.print_copies_default || 1);
 
   window.__photobooth = {
     state,
-    session,
+    session: captureSession,
     showScreen,
     renderResultPreview,
-    setFilter: (name) => session.setFilter(name),
+    setFilter: (name) => captureSession.setFilter(name),
     debug: {
       composeFinal,
       createDummyPhotos,

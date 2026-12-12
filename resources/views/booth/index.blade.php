@@ -220,25 +220,84 @@
                     <p class="result-loading" data-result-loading>Menyusun hasil...</p>
                 </div>
             </div>
+
             <aside class="result-side">
-                <div class="review-actions-card">
-                    <h3 class="card-title">Hasil siap</h3>
-                    <p class="card-desc">Foto sudah disusun ke dalam frame pilihanmu.</p>
-                    <div class="review-actions">
-                        <x-btn variant="secondary" data-action="back-to-review">Kembali ke review</x-btn>
+                <div class="result-headline">
+                    <p class="eyebrow">Selesai</p>
+                    <h2 class="result-title">Foto kamu siap!</h2>
+                    <p class="result-help">Pindai QR di bawah untuk mengunduh foto dan video ke ponsel.</p>
+                </div>
+
+                <div class="result-qr-card">
+                    <div class="result-qr" data-result-qr aria-label="QR kode unduhan">
+                        <span class="result-qr-placeholder" data-result-qr-placeholder>Menyiapkan QR...</span>
+                    </div>
+                    <div class="result-qr-info">
+                        <p class="result-qr-kicker">Pindai untuk mengunduh</p>
+                        <p class="result-qr-code">Kode <strong data-result-code>—</strong></p>
+                        <div class="result-chips">
+                            <span class="result-chip">Foto JPG</span>
+                            <span class="result-chip" data-result-video-chip hidden>Video sesi</span>
+                            <span class="result-chip">Aktif <span data-result-retention-days>7</span> hari</span>
+                        </div>
+                        <p class="result-qr-hint" data-result-qr-hint>Tautan aktif setelah foto tersimpan.</p>
                     </div>
                 </div>
-                <div class="upload-card" data-upload-status data-state="idle" aria-live="polite">
+
+                <div class="upload-status" data-upload-status data-state="idle" aria-live="polite">
                     <p class="upload-status-text" data-upload-status-text>Menyiapkan hasil...</p>
                     <div class="upload-progress" role="progressbar" aria-label="Progres unggahan">
                         <span class="upload-progress-bar" data-upload-progress-bar></span>
                     </div>
                     <p class="upload-code" data-upload-code hidden></p>
-                    <x-btn variant="primary" class="btn-sm" data-action="retry-upload" hidden>Coba lagi</x-btn>
-                    <p class="upload-hint">Jangan tutup halaman ini sampai foto tersimpan.</p>
+                    <x-btn variant="secondary" class="btn-sm" data-action="retry-upload" hidden>Coba lagi</x-btn>
+                </div>
+
+                <div class="result-video" data-result-video-card hidden>
+                    <button type="button" class="result-video-thumb" data-action="play-video" aria-label="Putar video sesi">
+                        <img data-result-video-thumb alt="Pratinjau video sesi">
+                        <span class="result-video-play" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>
+                        </span>
+                    </button>
+                    <div class="result-video-body">
+                        <p class="result-video-title">Video sesi</p>
+                        <p class="result-video-meta" data-result-video-meta>—</p>
+                        <p class="result-video-status" data-result-video-status></p>
+                    </div>
+                </div>
+
+                <div class="result-print">
+                    <div class="result-print-head">
+                        <p class="result-print-title">CETAK</p>
+                        <p class="result-print-note">Pencetakan hadir di tahap berikutnya.</p>
+                    </div>
+                    <div class="result-print-row">
+                        <div class="result-copies">
+                            <span class="result-copies-label">Salinan</span>
+                            <div class="copies-stepper" role="group" aria-label="Jumlah salinan">
+                                <button type="button" class="copies-btn" data-action="copies-minus" aria-label="Kurangi salinan">−</button>
+                                <span class="copies-value" data-print-copies>1</span>
+                                <button type="button" class="copies-btn" data-action="copies-plus" aria-label="Tambah salinan">+</button>
+                            </div>
+                        </div>
+                        <x-btn variant="secondary" class="btn-sm result-print-btn" data-action="print" disabled>CETAK</x-btn>
+                    </div>
+                </div>
+
+                <div class="result-actions">
+                    <x-btn variant="secondary" data-action="result-retake" disabled>FOTO ULANG</x-btn>
+                    <x-btn variant="primary" data-action="result-done" disabled>SELESAI</x-btn>
                 </div>
             </aside>
         </div>
+
+        <dialog class="result-video-modal" data-video-modal>
+            <div class="result-video-modal-inner">
+                <video data-video-player controls playsinline></video>
+                <x-btn variant="secondary" class="btn-sm" data-action="close-video">Tutup</x-btn>
+            </div>
+        </dialog>
     </section>
 </div>
 @endsection

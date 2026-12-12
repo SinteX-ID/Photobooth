@@ -58,8 +58,41 @@ docker compose logs -f worker
 
 `video_status` lifecycle: `none` (no video) → `pending` (uploaded, job queued)
 → `ready` (MP4/H.264 stored) or `failed` (retried 3 times; the original upload
-is kept). The download page must hide the video button or show
-"Video sedang diproses" while the status is `pending`/`failed`.
+is kept). The download page hides the video button while the status is
+`pending` or `failed` and shows an explanatory note instead.
+
+## Download page and QR links
+
+The public download pages are served by `DownloadController`:
+
+| Route | Purpose |
+|---|---|
+| `GET /d/{code}` | mobile download page (valid code, not expired) |
+| `GET /d/{code}/photo/preview` | inline JPEG preview used by the page; does not increment counters |
+| `GET /d/{code}/photo` | JPEG attachment; increments `photo_downloads` |
+| `GET /d/{code}/video` | MP4 attachment once `video_status=ready`; increments `video_downloads` |
+
+Codes are lowercase 12-character alphanumeric strings; the lookup normalizes
+whatever casing the visitor used. Expired sessions return `410`, unknown codes
+return a friendly `404`, and a video that is still normalizing returns `409`.
+
+The QR is generated client-side by the kiosk, not by the server. It points to
+`{public_base_url}/d/{code}`, falling back to `window.location.origin` when the
+setting is empty. Set the setting to the public HTTPS domain in production:
+
+```sh
+docker compose exec app php artisan tinker --execute="App\Models\Setting::put('public_base_url', 'https://photo.example.com');"
+```
+
+If the kiosk is opened on `localhost` (needed for camera access without HTTPS),
+a phone cannot use a `localhost` QR. Set `public_base_url` to the server's LAN
+address for local phone testing, as described in the README.
+
+Invalid-code attempts are limited by the `download-codes` limiter: **30
+attempts per hour per IP**. Valid page views and file downloads do not touch
+this limiter, so a visitor can refresh a working page without being blocked.
+The page starts only the photo download automatically; video downloads are
+always manual, and iPhone Safari is shown a long-press hint instead.
 
 ## Storage and retention
 

@@ -26,6 +26,12 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perHour(60)->by($request->ip() ?: 'guest');
         });
 
+        // Only invalid download-code lookups are counted (see DownloadController),
+        // so a valid page can be refreshed without eating the visitor's quota.
+        RateLimiter::for('download-codes', function (Request $request) {
+            return Limit::perHour(30)->by($request->ip() ?: 'guest');
+        });
+
         RateLimiter::for('auth', function (Request $request) {
             $email = strtolower((string) $request->input('email', ''));
 

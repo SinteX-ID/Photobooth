@@ -41,9 +41,60 @@ Alternative: use the Makefile shortcuts (`make up`, `make test`, etc.).
 
 ## URLs
 
-- Booth: http://localhost:8000
-- phpMyAdmin (dev): http://localhost:8080 (login: `photobooth` / `secret`)
+- Booth: http://photo.localhost (Traefik dev proxy)
+- phpMyAdmin (dev): http://db.photo.localhost (login: `photobooth` / `secret`)
 - Vite dev server: http://localhost:5173
+
+## QR codes and download links
+
+Screen 5 builds the QR **in the browser** with the vendored
+`resources/js/vendor/qrcode.mjs` library. The QR always points to:
+
+```
+{public_base_url}/d/{code}
+```
+
+`public_base_url` comes from the settings API (`GET /api/v1/settings`) and is
+empty by default. When it is empty the booth falls back to
+`window.location.origin`, which is the address the kiosk was opened from.
+
+This matters on a local machine:
+
+- Opening the booth at `http://photo.localhost` (or `http://localhost:8000`
+  if that is how the stack is exposed) makes the QR point to that same origin.
+  A phone that scans it will try to open *its own* localhost, so the link will
+  not load. `localhost` is still the best address for the camera, because
+  browsers only allow camera access on `localhost` or HTTPS.
+- For phone testing, leave the kiosk on `localhost` and set
+  `public_base_url` to the computer's LAN address, for example:
+
+```bash
+docker compose exec app php artisan tinker --execute="App\Models\Setting::put('public_base_url', 'http://192.168.1.20:8000');"
+```
+
+  The phone must be on the same network. The booth camera keeps working because
+  the kiosk itself is still on `localhost`, while the QR now opens the LAN
+  address on the phone.
+- On hosting, set `public_base_url` to the public HTTPS domain (for example
+  `https://photo.example.com`) or leave it empty when the kiosk is opened on
+  that same domain. HTTPS is required for the camera in production.
+
+The download page is mobile-first (390 px) and lives at `/d/{code}`. Its routes
+stream from the private disk and count downloads:
+
+| Route | Response | Counter |
+|---|---|---|
+| `GET /d/{code}` | download page | — |
+| `GET /d/{code}/photo/preview` | inline JPEG preview | — |
+| `GET /d/{code}/photo` | JPEG attachment | `photo_downloads` |
+| `GET /d/{code}/video` | MP4 attachment (`video_status=ready` only) | `video_downloads` |
+
+Invalid codes return a friendly `404` page and count against the
+`download-codes` limiter (30 attempts per hour per IP). Expired codes return
+`410`. The page auto-starts only the photo download; the video is always a
+manual tap. Safari on iPhone does not honor the `download` attribute, so the
+page shows "Tahan foto untuk menyimpan ke galeri" instead of forcing a
+navigation.
 
 ## Useful commands
 

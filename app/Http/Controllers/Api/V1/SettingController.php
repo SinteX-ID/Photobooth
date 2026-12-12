@@ -12,10 +12,13 @@ class SettingController
     {
         $defaults = [
             'countdown_seconds' => 3,
+            'retention_days' => 7,
             'business_name' => 'Nama Usaha',
             'video_enabled' => 1,
             'video_max_seconds' => 20,
             'video_audio' => 0,
+            'public_base_url' => '',
+            'print_copies_default' => 1,
             'require_voucher' => 0,
         ];
 
@@ -26,10 +29,13 @@ class SettingController
 
         return ApiResponse::ok([
             'countdown_seconds' => (int) ($data['countdown_seconds'] ?? 3),
+            'retention_days' => max(1, (int) ($data['retention_days'] ?? 7)),
             'business_name' => (string) ($data['business_name'] ?? 'Nama Usaha'),
             'video_enabled' => (bool) ((int) ($data['video_enabled'] ?? 1)),
             'video_max_seconds' => (int) ($data['video_max_seconds'] ?? 20),
             'video_audio' => (bool) ((int) ($data['video_audio'] ?? 0)),
+            'public_base_url' => (string) ($data['public_base_url'] ?? ''),
+            'print_copies_default' => max(1, min(4, (int) ($data['print_copies_default'] ?? 1))),
             'require_voucher' => (bool) ((int) ($data['require_voucher'] ?? 0)),
         ]);
     }

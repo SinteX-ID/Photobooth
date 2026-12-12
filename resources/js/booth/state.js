@@ -50,10 +50,13 @@ export const state = {
   },
   settings: {
     countdown_seconds: 3,
+    retention_days: 7,
     business_name: 'Nama Usaha',
     video_enabled: false,
     video_max_seconds: 20,
     video_audio: false,
+    public_base_url: '',
+    print_copies_default: 1,
     require_voucher: false,
   },
   frames: [],
