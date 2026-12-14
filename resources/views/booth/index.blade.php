@@ -270,7 +270,7 @@
                 <div class="result-print">
                     <div class="result-print-head">
                         <p class="result-print-title">CETAK</p>
-                        <p class="result-print-note">Pencetakan hadir di tahap berikutnya.</p>
+                        <p class="result-print-note" data-print-note>Lembar 4×6 tanpa margin.</p>
                     </div>
                     <div class="result-print-row">
                         <div class="result-copies">
@@ -283,6 +283,7 @@
                         </div>
                         <x-btn variant="secondary" class="btn-sm result-print-btn" data-action="print" disabled>CETAK</x-btn>
                     </div>
+                    <p class="result-print-status" data-print-status hidden></p>
                 </div>
 
                 <div class="result-actions">
@@ -298,6 +299,27 @@
                 <x-btn variant="secondary" class="btn-sm" data-action="close-video">Tutup</x-btn>
             </div>
         </dialog>
+
+        <dialog class="result-print-modal" data-print-modal aria-labelledby="printModalTitle">
+            <div class="result-print-modal-inner">
+                <div class="result-print-preview" data-print-preview></div>
+                <div class="result-print-modal-body">
+                    <p class="eyebrow">Konfirmasi cetak</p>
+                    <h3 class="heading-m" id="printModalTitle">
+                        Cetak <span data-print-modal-copies>1</span> salinan?
+                    </h3>
+                    <p class="caption">Lembar 4×6 inci. Periksa hasil sebelum mencetak.</p>
+                    <div class="result-print-modal-actions">
+                        <x-btn variant="secondary" data-action="cancel-print">Batal</x-btn>
+                        <x-btn variant="primary" data-action="confirm-print">Cetak sekarang</x-btn>
+                    </div>
+                </div>
+            </div>
+        </dialog>
     </section>
 </div>
+@endsection
+
+@section('print_layer')
+<div class="print-root" data-print-root></div>
 @endsection

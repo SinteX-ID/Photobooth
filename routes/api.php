@@ -18,6 +18,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         ->middleware('throttle:uploads')
         ->name('booth-sessions.store');
 
+    Route::post('/booth-sessions/{code}/print', [BoothSessionController::class, 'recordPrint'])
+        ->middleware('throttle:api-public')
+        ->name('booth-sessions.print');
+
     Route::get('/user', function (Request $request) {
         return $request->user();
     })->middleware('auth:sanctum')->name('user');

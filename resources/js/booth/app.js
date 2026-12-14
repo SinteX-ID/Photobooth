@@ -4,6 +4,7 @@ import { composeFinal, createDummyPhotos, checkFrameOverlay, checkMode4Duplicati
 import { FILTERS, filterCss, normalizeFilter, setForcePixelFallback } from './filters.js';
 import { uploadSession, retryUpload, hasPendingUpload } from './upload.js';
 import { renderQr, clearQr } from './qr.js';
+import { runPrintJob, recordPrint, isTwoUp, buildPrintSheet, clearPrintLayer } from './print.js';
 
 const SCREENS = ['welcome', 'count', 'frame', 'camera', 'next'];
 
@@ -209,6 +210,8 @@ function wireCameraSession() {
 let composeRun = 0;
 let captureSession = null;
 let printCopies = 1;
+let printing = false;
+let pendingPrintCount = 0;
 
 function setResultStatus(message) {
   const el = qs('[data-result-status]');
@@ -221,6 +224,7 @@ function showComposedResult(canvas) {
   if (!preview) return;
   preview.replaceChildren(canvas);
   state.composed = canvas;
+  setPrintStatus(null);
   setResultStatus([
     `Kanvas: ${canvas.width}x${canvas.height}`,
     `Mode: ${state.mode} · Filter: ${state.filter}`,
@@ -286,6 +290,8 @@ function applyUploadSuccess(revision, data) {
     `Video: ${state.upload.videoStatus || 'none'}`,
     `Kedaluwarsa: ${data?.expires_at || '-'}`,
   ]);
+
+  if (data?.code && pendingPrintCount > 0) flushPendingPrints(data.code);
 }
 
 function applyUploadFailure(revision, error) {
@@ -371,8 +377,23 @@ function setPrintCopies(next) {
   const value = qs('[data-print-copies]');
   if (value) value.textContent = String(printCopies);
 
+  const modalCopies = qs('[data-print-modal-copies]');
+  if (modalCopies) modalCopies.textContent = String(printCopies);
+
   qsa('[data-action="copies-minus"]').forEach((btn) => { btn.disabled = printCopies <= 1; });
   qsa('[data-action="copies-plus"]').forEach((btn) => { btn.disabled = printCopies >= 4; });
+}
+
+function setPrintStatus(message, tone = 'info') {
+  const el = qs('[data-print-status]');
+  if (!el) return;
+  el.hidden = !message;
+  el.textContent = message || '';
+  el.dataset.state = tone;
+}
+
+function isSettingOn(value) {
+  return value === true || value === 1 || value === '1' || value === 'true';
 }
 
 function renderResultQr(saved, code) {
@@ -403,6 +424,16 @@ function renderResultUi() {
   qsa('[data-action="result-retake"], [data-action="result-done"]').forEach((btn) => {
     btn.disabled = !saved;
   });
+
+  const printBtn = qs('[data-action="print"]');
+  if (printBtn) printBtn.disabled = !state.composed || printing;
+
+  const printNote = qs('[data-print-note]');
+  if (printNote) {
+    if (isTwoUp(state.frame)) printNote.textContent = 'Strip dicetak 2× berdampingan.';
+    else if (Number(state.mode) === 8) printNote.textContent = 'Satu lembar 8 pose tanpa margin.';
+    else printNote.textContent = 'Satu lembar berisi 2 strip kembar.';
+  }
 
   const codeEl = qs('[data-result-code]');
   if (codeEl) codeEl.textContent = upload.code || '—';
@@ -496,6 +527,10 @@ function finishSession() {
   if (state.upload.status !== 'saved') return;
 
   closeVideoModal();
+  closePrintReview();
+  clearPrintLayer();
+  pendingPrintCount = 0;
+  setPrintStatus(null);
   captureSession?.leave();
   captureSession?.recorder?.cancel();
   captureSession?.setFilter('normal');
@@ -551,6 +586,94 @@ function renderUploadUi() {
   }
 
   renderResultUi();
+}
+
+function openPrintReview() {
+  if (!state.composed) return;
+
+  const modal = qs('[data-print-modal]');
+  const preview = qs('[data-print-preview]');
+  if (!modal || !preview) return;
+
+  const img = document.createElement('img');
+  img.src = buildPrintSheet(state.composed, { frame: state.frame }).toDataURL('image/jpeg', 0.9);
+  img.alt = 'Pratinjau cetak 4×6';
+  preview.replaceChildren(img);
+
+  const copies = qs('[data-print-modal-copies]');
+  if (copies) copies.textContent = String(printCopies);
+
+  if (typeof modal.showModal === 'function') modal.showModal();
+  else modal.hidden = false;
+}
+
+function closePrintReview() {
+  const modal = qs('[data-print-modal]');
+  const preview = qs('[data-print-preview]');
+  if (preview) preview.replaceChildren();
+  if (modal?.open) modal.close();
+  else if (modal) modal.hidden = true;
+}
+
+/**
+ * Prints that happen before the upload returns a code are queued so the
+ * server counter can still be updated once the session is saved.
+ */
+async function flushPendingPrints(code) {
+  if (!code || pendingPrintCount <= 0) return;
+
+  let remaining = pendingPrintCount;
+  pendingPrintCount = 0;
+
+  while (remaining > 0) {
+    const copies = Math.min(4, remaining);
+
+    try {
+      await recordPrint(code, copies);
+      remaining -= copies;
+    } catch (error) {
+      console.warn('[print] Gagal mencatat cetak tertunda', error);
+      pendingPrintCount += remaining;
+      return;
+    }
+  }
+
+  setPrintStatus('Cetak tercatat.', 'success');
+}
+
+async function startPrint() {
+  if (!state.composed || printing) return;
+
+  printing = true;
+  closePrintReview();
+  setPrintStatus(`Menyiapkan ${printCopies} salinan...`, 'info');
+  renderResultUi();
+
+  try {
+    const { copies } = await runPrintJob(state.composed, {
+      copies: printCopies,
+      frame: state.frame,
+    });
+
+    if (state.upload.status === 'saved' && state.upload.code) {
+      try {
+        await recordPrint(state.upload.code, copies);
+        setPrintStatus(`Cetak ${copies} salinan tercatat.`, 'success');
+      } catch (error) {
+        console.warn('[print] Gagal mencatat cetak', error);
+        setPrintStatus('Cetak terkirim, tetapi penghitung gagal diperbarui.', 'error');
+      }
+    } else {
+      pendingPrintCount += copies;
+      setPrintStatus(`Mencetak ${copies} salinan.`, 'success');
+    }
+  } catch (error) {
+    console.error('[print] Gagal mencetak', error);
+    setPrintStatus(error?.message || 'Gagal mencetak.', 'error');
+  } finally {
+    printing = false;
+    renderResultUi();
+  }
 }
 
 async function renderDummyResult(mode) {
@@ -643,7 +766,23 @@ function wireResultScreen() {
 
   qs('[data-action="copies-minus"]')?.addEventListener('click', (e) => { e.preventDefault(); setPrintCopies(printCopies - 1); });
   qs('[data-action="copies-plus"]')?.addEventListener('click', (e) => { e.preventDefault(); setPrintCopies(printCopies + 1); });
-  qs('[data-action="print"]')?.addEventListener('click', (e) => { e.preventDefault(); });
+
+  qs('[data-action="print"]')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (isSettingOn(state.settings.review_before_print)) openPrintReview();
+    else startPrint();
+  });
+  qs('[data-action="confirm-print"]')?.addEventListener('click', (e) => { e.preventDefault(); startPrint(); });
+  qs('[data-action="cancel-print"]')?.addEventListener('click', (e) => { e.preventDefault(); closePrintReview(); });
+
+  const printModal = qs('[data-print-modal]');
+  printModal?.addEventListener('click', (e) => {
+    if (e.target === printModal) closePrintReview();
+  });
+  printModal?.addEventListener('close', () => {
+    const preview = qs('[data-print-preview]');
+    if (preview) preview.replaceChildren();
+  });
 
   qs('[data-action="play-video"]')?.addEventListener('click', (e) => { e.preventDefault(); openVideoModal(); });
   qs('[data-action="close-video"]')?.addEventListener('click', (e) => { e.preventDefault(); closeVideoModal(); });
@@ -736,6 +875,7 @@ async function bootstrap() {
       checkMode4Duplication,
       renderDummy: renderDummyResult,
       checkFrames: runFrameChecks,
+      print: { start: startPrint, recordPrint, isTwoUp, runPrintJob },
       filters: { FILTERS, filterCss, normalizeFilter, setForcePixelFallback },
     },
   };

@@ -29,7 +29,20 @@ class SettingApiTest extends TestCase
             ->assertJsonPath('ok', true)
             ->assertJsonPath('data.public_base_url', 'https://booth.example.com')
             ->assertJsonPath('data.retention_days', 10)
-            ->assertJsonPath('data.print_copies_default', 3);
+            ->assertJsonPath('data.print_copies_default', 3)
+            ->assertJsonPath('data.print_two_up', false)
+            ->assertJsonPath('data.review_before_print', false);
+    }
+
+    public function test_settings_endpoint_exposes_print_options(): void
+    {
+        Setting::put('print_two_up', 1);
+        Setting::put('review_before_print', 1);
+
+        $this->getJson('/api/v1/settings')
+            ->assertOk()
+            ->assertJsonPath('data.print_two_up', true)
+            ->assertJsonPath('data.review_before_print', true);
     }
 
     public function test_settings_endpoint_clamps_print_copies_and_retention_days(): void

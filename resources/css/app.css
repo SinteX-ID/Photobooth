@@ -580,6 +580,14 @@
 .copies-btn:disabled { opacity: 0.4; }
 .copies-value { min-width: 16px; text-align: center; font-size: 16px; font-weight: var(--fw-semibold); }
 .result-print-btn { min-height: 40px; padding: 0 18px; font-size: 13px; }
+.result-print-status {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.result-print-status[hidden] { display: none !important; }
+.result-print-status[data-state="success"] { color: #5ED49A; }
+.result-print-status[data-state="error"] { color: #F26D6D; }
 
 .result-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; }
 .result-actions .btn { min-height: 54px; padding: 0 10px; font-size: 18px; }
@@ -608,8 +616,89 @@
 }
 .result-video-modal video { width: 100%; max-height: 70vh; border-radius: 12px; background: #000; }
 
+.result-print-modal {
+  width: min(92vw, 720px);
+  max-width: 720px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+}
+.result-print-modal::backdrop { background: rgba(8, 5, 20, 0.82); }
+.result-print-modal-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  gap: 18px;
+  padding: 18px;
+  border-radius: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.result-print-preview {
+  display: flex;
+  aspect-ratio: 2 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0E0B1E;
+}
+.result-print-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.result-print-modal-body { display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.result-print-modal-actions { display: flex; gap: 10px; margin-top: 6px; }
+.result-print-modal-actions .btn { flex: 1; }
+
 
 @media (max-width: 1100px) {
   .camera-layout, .review-layout { grid-template-columns: 1fr; }
   .camera-side { order: 2; }
+}
+
+/* ---------------------------------------------------------------------------
+   4x6 printing. Only `.print-root` reaches the printer; it lives outside the
+   scaled kiosk stage so the page size is not distorted by the screen transform.
+   --------------------------------------------------------------------------- */
+@page {
+  size: 4in 6in;
+  margin: 0;
+}
+
+.print-root { display: none; }
+
+@media print {
+  html,
+  body {
+    width: 4in;
+    height: 6in;
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    overflow: visible;
+  }
+
+  body > :not(.print-root) { display: none !important; }
+
+  .print-root { display: block; }
+
+  .print-page {
+    width: 4in;
+    height: 6in;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    break-after: page;
+    page-break-after: always;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .print-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .print-page img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+  }
 }

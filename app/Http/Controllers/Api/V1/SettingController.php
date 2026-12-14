@@ -19,6 +19,8 @@ class SettingController
             'video_audio' => 0,
             'public_base_url' => '',
             'print_copies_default' => 1,
+            'print_two_up' => 0,
+            'review_before_print' => 0,
             'require_voucher' => 0,
         ];
 
@@ -36,6 +38,8 @@ class SettingController
             'video_audio' => (bool) ((int) ($data['video_audio'] ?? 0)),
             'public_base_url' => (string) ($data['public_base_url'] ?? ''),
             'print_copies_default' => max(1, min(4, (int) ($data['print_copies_default'] ?? 1))),
+            'print_two_up' => (bool) ((int) ($data['print_two_up'] ?? 0)),
+            'review_before_print' => (bool) ((int) ($data['review_before_print'] ?? 0)),
             'require_voucher' => (bool) ((int) ($data['require_voucher'] ?? 0)),
         ]);
     }

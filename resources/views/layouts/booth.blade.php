@@ -15,5 +15,8 @@
             @yield('content')
         </main>
     </div>
+
+    {{-- Kept outside the scaled stage: print sizing must not inherit the kiosk transform. --}}
+    @yield('print_layer')
 </body>
 </html>

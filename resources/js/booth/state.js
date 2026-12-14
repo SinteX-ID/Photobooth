@@ -57,6 +57,8 @@ export const state = {
     video_audio: false,
     public_base_url: '',
     print_copies_default: 1,
+    print_two_up: false,
+    review_before_print: false,
     require_voucher: false,
   },
   frames: [],
