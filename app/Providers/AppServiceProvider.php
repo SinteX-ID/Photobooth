@@ -32,7 +32,8 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perHour(30)->by($request->ip() ?: 'guest');
         });
 
-        RateLimiter::for('auth', function (Request $request) {
+        // Admin login: five attempts per minute per email + IP (throttle:admin-login).
+        RateLimiter::for('admin-login', function (Request $request) {
             $email = strtolower((string) $request->input('email', ''));
 
             return Limit::perMinute(5)->by(($request->ip() ?: 'guest').'|'.$email);

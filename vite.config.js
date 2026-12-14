@@ -6,6 +6,7 @@ export default defineConfig({
         laravel({
             input: [
                 'resources/css/app.css',
+                'resources/css/admin.css',
                 'resources/css/download.css',
                 'resources/js/booth/app.js',
                 'resources/js/download.js',
