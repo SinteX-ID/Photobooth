@@ -22,6 +22,7 @@ class SettingSeeder extends Seeder
             'print_copies_default' => '1',
             'print_two_up' => '0',
             'review_before_print' => '0',
+            'logo_path' => null,
         ];
 
         foreach ($settings as $key => $value) {

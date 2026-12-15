@@ -3,8 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Models\BoothSession;
+use App\Services\BoothSessionCleaner;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Removes expired sessions and their files. Scheduled through
@@ -18,36 +18,20 @@ class PruneExpiredSessions extends Command
     /** @var string */
     protected $description = 'Delete expired booth sessions and their stored files.';
 
-    public function handle(): int
+    public function handle(BoothSessionCleaner $cleaner): int
     {
         $dryRun = (bool) $this->option('dry-run');
-        $disk = Storage::disk('local');
 
         $sessions = 0;
         $files = 0;
 
         BoothSession::query()
             ->expired()
-            ->chunkById(200, function ($batch) use ($disk, $dryRun, &$sessions, &$files): void {
-                foreach ($batch as $session) {
-                    foreach ([$session->photo_path, $session->video_path] as $path) {
-                        if (! is_string($path) || $path === '' || ! $disk->exists($path)) {
-                            continue;
-                        }
+            ->chunkById(200, function ($batch) use ($cleaner, $dryRun, &$sessions, &$files): void {
+                $result = $cleaner->delete($batch, $dryRun);
 
-                        if (! $dryRun) {
-                            $disk->delete($path);
-                        }
-
-                        $files++;
-                    }
-
-                    if (! $dryRun) {
-                        $session->delete();
-                    }
-
-                    $sessions++;
-                }
+                $sessions += $result['rows'];
+                $files += $result['files'];
             });
 
         $this->info(sprintf(

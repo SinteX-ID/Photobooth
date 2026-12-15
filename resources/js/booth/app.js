@@ -46,6 +46,29 @@ function renderBusinessName() {
   });
 }
 
+/**
+ * Show the uploaded business logo in the welcome brandmark. Without a logo the
+ * pink dot stays visible, so the screen never looks empty.
+ */
+function renderLogo() {
+  const image = document.querySelector('[data-bind="logo"]');
+  if (!image) return;
+
+  const url = state.settings.logo_url || '';
+  const brandmark = image.closest('.welcome-brandmark');
+
+  if (!url) {
+    image.hidden = true;
+    image.removeAttribute('src');
+    if (brandmark) brandmark.classList.remove('has-logo');
+    return;
+  }
+
+  image.src = url;
+  image.hidden = false;
+  if (brandmark) brandmark.classList.add('has-logo');
+}
+
 function setSelectedMode(mode) {
   setState({ mode: Number(mode) === 8 ? 8 : 4 });
   qsa('[data-mode]').forEach((card) => {
@@ -156,6 +179,7 @@ async function loadBootData() {
     console.warn('Gagal memuat settings:', error);
   }
   renderBusinessName();
+  renderLogo();
 
   try {
     const frames = await fetchJson('/api/v1/frames');

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#14102A">
     <meta name="robots" content="noindex, nofollow">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Admin Photobooth')</title>
     @vite(['resources/css/admin.css', 'resources/js/admin.js'])
 </head>
@@ -55,6 +56,21 @@
 
             @if (session('status'))
                 <p class="admin-flash" role="status">{{ session('status') }}</p>
+            @endif
+
+            @if (session('error'))
+                <p class="admin-flash admin-flash-error" role="alert">{{ session('error') }}</p>
+            @endif
+
+            @if ($errors->any())
+                <div class="admin-flash admin-flash-error" role="alert">
+                    <p class="admin-flash-title">Periksa kembali isian berikut:</p>
+                    <ul class="admin-flash-list">
+                        @foreach ($errors->all() as $message)
+                            <li>{{ $message }}</li>
+                        @endforeach
+                    </ul>
+                </div>
             @endif
 
             @yield('content')

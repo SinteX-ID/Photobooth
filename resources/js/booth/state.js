@@ -60,6 +60,7 @@ export const state = {
     print_two_up: false,
     review_before_print: false,
     require_voucher: false,
+    logo_url: '',
   },
   frames: [],
   cameraDeviceId: localStorage.getItem(STORAGE_KEYS.cameraDeviceId) || '',

@@ -40,6 +40,18 @@ return [
             'report' => false,
         ],
 
+        // Booth assets (frame overlays, business logo) are written here by the
+        // admin panel and served directly by the web server. This is NOT a
+        // storage:link disk: no symlink is ever created, and the controllers
+        // only write GD-re-encoded images with generated filenames.
+        'public' => [
+            'driver' => 'local',
+            'root' => public_path(),
+            'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

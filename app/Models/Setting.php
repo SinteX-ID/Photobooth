@@ -58,4 +58,17 @@ class Setting extends Model
 
         Cache::forever(static::cacheKey($key), $stored === null ? null : (string) $stored);
     }
+
+    /**
+     * Drop the cached copies of the given keys so the next read comes from the
+     * database. Called after the admin settings form saves.
+     *
+     * @param  list<string>  $keys
+     */
+    public static function forgetMany(array $keys): void
+    {
+        foreach ($keys as $key) {
+            Cache::forget(static::cacheKey($key));
+        }
+    }
 }

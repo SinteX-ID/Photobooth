@@ -20,7 +20,7 @@ class DataLayerTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertDatabaseCount('frames', 6);
-        $this->assertDatabaseCount('settings', 12);
+        $this->assertDatabaseCount('settings', 13);
 
         $frame = Frame::query()->where('slug', 'classic-mono')->firstOrFail();
         $this->assertSame('Classic Mono', $frame->name);

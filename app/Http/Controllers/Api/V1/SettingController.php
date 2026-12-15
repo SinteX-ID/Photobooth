@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Setting;
 use App\Support\ApiResponse;
+use App\Support\PublicAsset;
 use Illuminate\Http\JsonResponse;
 
 class SettingController
@@ -41,6 +42,7 @@ class SettingController
             'print_two_up' => (bool) ((int) ($data['print_two_up'] ?? 0)),
             'review_before_print' => (bool) ((int) ($data['review_before_print'] ?? 0)),
             'require_voucher' => (bool) ((int) ($data['require_voucher'] ?? 0)),
+            'logo_url' => PublicAsset::url(Setting::get('logo_path')),
         ]);
     }
 }

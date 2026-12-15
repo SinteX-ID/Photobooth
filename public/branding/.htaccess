@@ -1,0 +1,11 @@
+# Business logos are uploaded from the admin panel. Only images belong here,
+# so never execute a PHP file that somehow lands in this directory.
+<FilesMatch "\.(php|phtml|phar|pht|php[0-9])$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

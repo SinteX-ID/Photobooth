@@ -7,6 +7,7 @@
         <div class="welcome-hero">
             <div class="welcome-brandmark">
                 <span class="welcome-logo-dot" aria-hidden="true"></span>
+                <img class="welcome-logo-img" data-bind="logo" alt="" hidden decoding="async">
                 <span class="welcome-logo-text">PHOTOBOOTH</span>
             </div>
             <p class="welcome-kicker">Abadikan momen seru kamu</p>
