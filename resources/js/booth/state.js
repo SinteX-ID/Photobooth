@@ -1,4 +1,4 @@
-﻿export const STORAGE_KEYS = {
+export const STORAGE_KEYS = {
   cameraDeviceId: 'photobooth.cameraDeviceId',
   deviceId: 'photobooth.deviceId',
 };
@@ -53,7 +53,7 @@ export const state = {
     retention_days: 7,
     business_name: 'Nama Usaha',
     video_enabled: false,
-    video_max_seconds: 20,
+    video_max_seconds: 15,
     video_audio: false,
     public_base_url: '',
     print_copies_default: 1,

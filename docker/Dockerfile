@@ -1,5 +1,8 @@
 # syntax=docker/dockerfile:1
 
+# Global build arg: must be declared before the first FROM to be usable in FROM.
+ARG PHP_VERSION=8.5.1
+
 ###############################################
 # Composer dependencies
 ###############################################
@@ -33,16 +36,17 @@ RUN npm run build
 ###############################################
 # Runtime (PHP-FPM, non-root)
 ###############################################
-FROM php:8.5.1-fpm-alpine AS runtime
+# Pin the PHP version to the one selected on CloudLinux (8.5). No ffmpeg, no
+# pcntl: the production host has neither, so the dev image must not either.
+FROM php:${PHP_VERSION}-fpm-alpine AS runtime
 
-# System deps + ffmpeg for video normalization.
 RUN apk add --no-cache \
         bash \
-        ffmpeg \
         freetype \
         icu-libs \
         libjpeg-turbo \
         libpng \
+        libwebp \
         libzip \
         oniguruma \
         shadow \
@@ -52,16 +56,19 @@ RUN apk add --no-cache \
         icu-dev \
         libjpeg-turbo-dev \
         libpng-dev \
+        libwebp-dev \
         libzip-dev \
         oniguruma-dev \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" bcmath gd intl pdo_mysql zip \
-    && docker-php-ext-configure pcntl --enable-pcntl \
-    && docker-php-ext-install -j"$(nproc)" pcntl \
     && apk del .build-deps
 
-# Production PHP config.
+# PHP config for FPM *and* CLI (upload/memory/time limits match the host).
 COPY docker/php.ini /usr/local/etc/php/conf.d/99-photobooth.ini
+
+# The FPM pool mirrors the host's disable_functions. The CLI stays unrestricted
+# so Composer and artisan can run (the host disables them for the web SAPI too).
+COPY docker/php-fpm/zz-photobooth.conf /usr/local/etc/php-fpm.d/zzz-photobooth.conf
 
 # Non-root app user (uid/gid 1000).
 RUN addgroup -g 1000 app && adduser -D -u 1000 -G app app

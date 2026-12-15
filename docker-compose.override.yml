@@ -6,7 +6,7 @@ services:
     environment:
       APP_ENV: local
       APP_DEBUG: "true"
-      APP_URL: http://photo.localhost
+      APP_URL: http://localhost:8000
     volumes:
       - ./:/var/www/html
       - ./public:/var/www/html/public
@@ -44,6 +44,8 @@ services:
       PMA_PASSWORD: ${DB_PASSWORD:-secret}
       PMA_ABSOLUTE_URI: http://db.photo.localhost/
       UPLOAD_LIMIT: 64M
+    ports:
+      - "8080:80"
     expose:
       - "80"
     depends_on:
@@ -66,7 +68,8 @@ services:
       - proxy
     restart: unless-stopped
 
-  worker:
+  # Cron mimics cPanel: it must see the working tree, not the image copy.
+  scheduler:
     environment:
       APP_ENV: local
       APP_DEBUG: "true"
@@ -75,7 +78,7 @@ services:
       - app_storage:/var/www/html/storage
       - app_bootstrap_cache:/var/www/html/bootstrap/cache
 
-  scheduler:
+  worker:
     environment:
       APP_ENV: local
       APP_DEBUG: "true"

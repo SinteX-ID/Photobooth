@@ -49,25 +49,11 @@
                 </span>
                 <div>
                     <p class="download-video-title">Video sesi</p>
-                    <p class="download-video-meta">
-                        @if($videoStatus === 'ready')
-                            Siap diunduh
-                        @elseif($videoStatus === 'pending')
-                            Sedang diproses
-                        @else
-                            Video gagal diproses
-                        @endif
-                    </p>
+                    <p class="download-video-meta">Siap diunduh</p>
                 </div>
             </div>
 
-            @if($videoStatus === 'ready')
-                <a class="btn btn-secondary download-video-btn" href="{{ $videoUrl }}" download data-video-download>Unduh Video</a>
-            @elseif($videoStatus === 'pending')
-                <p class="download-video-note">Video sedang disiapkan. Muat ulang halaman ini beberapa saat lagi.</p>
-            @else
-                <p class="download-video-note">Video tidak bisa diproses, tetapi foto tetap bisa diunduh.</p>
-            @endif
+            <a class="btn btn-secondary download-video-btn" href="{{ $videoUrl }}" download data-video-download>Unduh Video</a>
         </section>
     @endif
 

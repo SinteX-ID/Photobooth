@@ -10,16 +10,16 @@ export const MIME_CANDIDATES = [
 
 export const MAX_RECORD_WIDTH = 1280;
 export const MAX_RECORD_HEIGHT = 720;
-export const VIDEO_BITS_PER_SECOND = 2_500_000;
+export const VIDEO_BITS_PER_SECOND = 2_000_000;
 export const AUDIO_BITS_PER_SECOND = 128_000;
 
 const FRAME_RATE = 30;
 const TIMESLICE_MS = 1000;
-const FALLBACK_MAX_SECONDS = 20;
+const FALLBACK_MAX_SECONDS = 15;
 
 const WEBM_WARNING = '[recorder] MP4 recording is not supported by this browser; falling back to WebM. '
-  + 'iPhone/iPad Safari cannot play WebM, so this video will not play on iOS until it is converted to MP4 '
-  + '(server-side normalization).';
+  + 'iPhone/iPad Safari cannot play WebM, so this video may not play on iOS. '
+  + 'The file is uploaded as recorded; the server does not convert it.';
 
 function isEnabledSetting(value) {
   return value === true || value === 1 || value === '1' || value === 'true';
@@ -392,7 +392,9 @@ export function createSessionRecorder({ videoEl, onChange } = {}) {
     }
 
     status = 'recording';
-    const maxSeconds = Math.max(1, Number(state.settings?.video_max_seconds) || FALLBACK_MAX_SECONDS);
+    // Hard 15 s ceiling: a 2 Mbps take stays a few MB, well under the 20 MB
+    // validation cap. The setting may lower it, never raise it.
+    const maxSeconds = Math.min(15, Math.max(1, Number(state.settings?.video_max_seconds) || FALLBACK_MAX_SECONDS));
     capTimer = setTimeout(() => {
       capped = true;
       console.warn(`[recorder] video_max_seconds (${maxSeconds}s) reached - recording stopped early. `

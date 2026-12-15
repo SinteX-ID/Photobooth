@@ -129,14 +129,6 @@ class DownloadController extends Controller
 
         $status = $this->videoStatus($session);
 
-        if ($status === 'pending') {
-            return $this->errorPage(
-                409,
-                'Video masih diproses',
-                'Video sesi ini sedang disiapkan. Coba lagi beberapa saat.',
-            );
-        }
-
         if ($status !== 'ready' || $session->video_path === null) {
             return $this->errorPage(
                 404,
@@ -157,11 +149,19 @@ class DownloadController extends Controller
 
         $session->increment('video_downloads');
 
+        $extension = strtolower(pathinfo($session->video_path, PATHINFO_EXTENSION)) ?: 'mp4';
+
+        $contentType = match ($extension) {
+            'webm' => 'video/webm',
+            'mov' => 'video/quicktime',
+            default => 'video/mp4',
+        };
+
         return $disk->download(
             $session->video_path,
-            'photobooth-'.$session->code.'.mp4',
+            'photobooth-'.$session->code.'.'.$extension,
             [
-                'Content-Type' => 'video/mp4',
+                'Content-Type' => $contentType,
                 'Cache-Control' => 'private, no-store, max-age=0',
             ],
         );
@@ -185,9 +185,9 @@ class DownloadController extends Controller
 
     private function videoStatus(BoothSession $session): string
     {
-        $status = $session->video_status ?: ($session->video_path ? 'pending' : 'none');
-
-        return in_array($status, ['none', 'pending', 'ready', 'failed'], true) ? $status : 'none';
+        // Videos are never converted server-side on this host: a stored file is
+        // always downloadable. Older rows may still say "pending"/"failed".
+        return $session->video_path !== null ? 'ready' : 'none';
     }
 
     /**

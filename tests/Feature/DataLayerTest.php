@@ -44,7 +44,7 @@ class DataLayerTest extends TestCase
         $this->assertDatabaseHas('settings', ['key' => 'retention_days', 'value' => '7']);
         $this->assertDatabaseHas('settings', ['key' => 'business_name', 'value' => 'Nama Usaha']);
         $this->assertDatabaseHas('settings', ['key' => 'video_enabled', 'value' => '1']);
-        $this->assertDatabaseHas('settings', ['key' => 'video_max_seconds', 'value' => '20']);
+        $this->assertDatabaseHas('settings', ['key' => 'video_max_seconds', 'value' => '15']);
         $this->assertDatabaseHas('settings', ['key' => 'video_audio', 'value' => '0']);
         $this->assertDatabaseHas('settings', ['key' => 'require_voucher', 'value' => '0']);
         $this->assertDatabaseHas('settings', ['key' => 'operator_pin_hash', 'value' => null]);

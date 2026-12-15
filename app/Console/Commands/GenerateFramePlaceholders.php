@@ -42,6 +42,7 @@ class GenerateFramePlaceholders extends Command
             if (is_file($fullPath) && ! $this->option('force')) {
                 $this->line("skip  {$relativePath}");
                 $skipped++;
+
                 continue;
             }
 

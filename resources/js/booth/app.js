@@ -355,7 +355,9 @@ function downloadUrlFor(code) {
 function currentVideoStatus() {
   const fromServer = state.upload?.videoStatus;
   if (fromServer) return fromServer;
-  return state.video ? 'pending' : 'none';
+  // The browser records the final file; the server stores it as-is, so a
+  // recorded video is downloadable immediately (no processing step).
+  return state.video ? 'ready' : 'none';
 }
 
 function videoPlaybackUrl() {
@@ -480,9 +482,7 @@ function renderResultUi() {
 
   const videoState = qs('[data-result-video-status]');
   if (videoState) {
-    if (status === 'pending') videoState.textContent = 'Sedang diproses di server. Bisa diunduh beberapa saat lagi.';
-    else if (status === 'failed') videoState.textContent = 'Video gagal diproses. Foto tetap bisa diunduh.';
-    else if (status === 'ready') videoState.textContent = 'Siap diunduh lewat tautan.';
+    if (status === 'ready') videoState.textContent = 'Siap diunduh lewat tautan.';
     else videoState.textContent = 'Siap diputar.';
   }
 

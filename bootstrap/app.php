@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -36,6 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $request->is('api/*')) {
                 return null;
             }
+
             return ApiResponse::error('validation_error', 'Data tidak valid.', 422, $e->errors());
         });
 
@@ -43,6 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $request->is('api/*')) {
                 return null;
             }
+
             return ApiResponse::error('unauthenticated', 'Silakan masuk terlebih dahulu.', 401);
         });
 
@@ -50,6 +53,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $request->is('api/*')) {
                 return null;
             }
+
             return ApiResponse::error('forbidden', 'Anda tidak memiliki akses.', 403);
         });
 
@@ -57,6 +61,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $request->is('api/*')) {
                 return null;
             }
+
             return ApiResponse::error('not_found', 'Data tidak ditemukan.', 404);
         });
 
@@ -64,6 +69,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $request->is('api/*')) {
                 return null;
             }
+
             return ApiResponse::error('not_found', 'Data tidak ditemukan.', 404);
         });
 
@@ -71,6 +77,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $request->is('api/*')) {
                 return null;
             }
+
             return ApiResponse::error('method_not_allowed', 'Metode tidak diizinkan.', 405);
         });
 
@@ -78,7 +85,23 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $request->is('api/*')) {
                 return null;
             }
+
             return ApiResponse::error('too_many_requests', 'Terlalu banyak permintaan. Coba lagi sebentar.', 429);
+        });
+
+        // PHP drops the whole body when post_max_size is exceeded, which Laravel
+        // surfaces as a 413 before validation can run. Give the kiosk a code it
+        // can show as a friendly Indonesian message.
+        $exceptions->render(function (PostTooLargeException $e, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return ApiResponse::error(
+                'payload_too_large',
+                'Ukuran unggahan terlalu besar. Coba rekam video yang lebih pendek lalu ulangi.',
+                413,
+            );
         });
 
         $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
@@ -98,13 +121,15 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($status === 404) {
                 return ApiResponse::error('not_found', 'Data tidak ditemukan.', 404);
             }
+
             return ApiResponse::error('http_error', 'Permintaan tidak dapat diproses.', $status);
         });
 
-        $exceptions->render(function (\Throwable $e, Request $request) {
+        $exceptions->render(function (Throwable $e, Request $request) {
             if (! $request->is('api/*')) {
                 return null;
             }
+
             return ApiResponse::error('server_error', 'Terjadi kesalahan pada server.', 500);
         });
     })->create();

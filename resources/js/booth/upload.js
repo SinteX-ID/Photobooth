@@ -10,6 +10,7 @@ import { state } from './state.js';
 export const UPLOAD_ENDPOINT = '/api/v1/booth-sessions';
 const VIDEO_WAIT_MS = 2000;
 const UPLOAD_TIMEOUT_MS = 180000;
+const PAYLOAD_TOO_LARGE_MESSAGE = 'Ukuran unggahan terlalu besar. Coba rekam video yang lebih pendek lalu ulangi.';
 
 let pendingFormData = null;
 
@@ -25,8 +26,8 @@ function parseJson(text) {
   }
 }
 
-/** Encode the composed canvas as a JPEG blob (0.9). */
-export function canvasToJpegBlob(canvas, quality = 0.9) {
+/** Encode the composed canvas as a JPEG blob (0.85). */
+export function canvasToJpegBlob(canvas, quality = 0.85) {
   return new Promise((resolve, reject) => {
     if (!canvas) {
       reject(new Error('Foto belum siap.'));
@@ -116,9 +117,15 @@ function send(formData, { onProgress } = {}) {
 
     xhr.addEventListener('load', () => {
       const payload = parseJson(xhr.responseText);
+      const isTooLarge = xhr.status === 413 || payload?.error?.code === 'payload_too_large';
 
       if (xhr.status >= 200 && xhr.status < 300 && payload?.ok) {
         resolve(payload.data);
+        return;
+      }
+
+      if (isTooLarge) {
+        reject(new Error(payload?.error?.message || PAYLOAD_TOO_LARGE_MESSAGE));
         return;
       }
 

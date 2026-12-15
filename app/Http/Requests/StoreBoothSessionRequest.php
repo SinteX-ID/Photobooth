@@ -26,9 +26,10 @@ class StoreBoothSessionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // 8 MB photo, 40 MB video (values are KB).
+            // 8 MB photo, 20 MB video (values are KB). A normal recording is
+            // ~4 MB (15 s at ~2 Mbps), so 20 MB is only a safety ceiling.
             'photo' => ['required', 'image', 'mimes:jpeg,jpg,png', 'max:8192'],
-            'video' => ['nullable', 'file', 'mimetypes:video/mp4,video/webm,video/quicktime', 'max:40960'],
+            'video' => ['nullable', 'file', 'mimetypes:video/mp4,video/webm,video/quicktime', 'max:20480'],
             'photo_mode' => ['required', 'integer', 'in:4,8'],
             'frame_id' => ['required', 'integer', 'exists:frames,id'],
             'device_id' => ['nullable', 'string', 'max:50'],
@@ -67,7 +68,7 @@ class StoreBoothSessionRequest extends FormRequest
             'photo.mimes' => 'Foto harus berformat JPEG atau PNG.',
             'photo.max' => 'Ukuran foto maksimal 8 MB.',
             'video.mimetypes' => 'Video harus berformat MP4, WebM, atau MOV.',
-            'video.max' => 'Ukuran video maksimal 40 MB.',
+            'video.max' => 'Ukuran video maksimal 20 MB. Coba rekam lebih pendek.',
             'photo_mode.in' => 'Jumlah foto harus 4 atau 8.',
             'frame_id.exists' => 'Frame yang dipilih tidak tersedia.',
             'voucher_code.required' => 'Kode voucher wajib diisi.',

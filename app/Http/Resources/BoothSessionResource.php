@@ -23,7 +23,9 @@ class BoothSessionResource extends JsonResource
             'code' => $this->code,
             'download_url' => $baseUrl.'/d/'.$this->code,
             'expires_at' => $this->expires_at?->toIso8601String(),
-            'video_status' => $this->video_status ?: ($this->video_path ? 'pending' : 'none'),
+            // Videos are stored exactly as recorded by the browser, so a stored
+            // file is immediately downloadable (no server-side conversion).
+            'video_status' => $this->video_path !== null ? 'ready' : 'none',
         ];
     }
 }

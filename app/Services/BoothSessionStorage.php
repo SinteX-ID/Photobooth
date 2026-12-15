@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Jobs\NormalizeVideo;
 use App\Models\BoothSession;
 use App\Models\Setting;
 use App\Models\Voucher;
@@ -15,10 +14,16 @@ use Throwable;
 
 /**
  * Persists one booth session: GD re-encode of the photo, private-disk storage
- * for photo/video, atomic voucher consumption, and the normalization job.
+ * for photo/video, and atomic voucher consumption.
+ *
+ * Videos are stored as uploaded by the browser (MP4); this host cannot convert
+ * them server-side, so video_status is always "ready" when a file exists.
  */
 class BoothSessionStorage
 {
+    /** JPEG quality for the stored photo (0-100). */
+    private const JPEG_QUALITY = 85;
+
     /**
      * @param  array{photo_mode: int|string, frame_id: int|string, device_id?: string|null, voucher_code?: string|null}  $data
      */
@@ -30,13 +35,13 @@ class BoothSessionStorage
         $videoPath = $video !== null ? $this->storeVideo($video, $directory) : null;
 
         try {
-            $session = DB::transaction(function () use ($data, $photoPath, $videoPath): BoothSession {
+            return DB::transaction(function () use ($data, $photoPath, $videoPath): BoothSession {
                 $this->consumeVoucher($data['voucher_code'] ?? null);
 
                 return BoothSession::query()->create([
                     'photo_path' => $photoPath,
                     'video_path' => $videoPath,
-                    'video_status' => $videoPath !== null ? 'pending' : 'none',
+                    'video_status' => $videoPath !== null ? 'ready' : 'none',
                     'photo_mode' => (int) $data['photo_mode'],
                     'frame_id' => (int) $data['frame_id'],
                     'device_id' => $this->normalizeDeviceId($data['device_id'] ?? null),
@@ -48,12 +53,6 @@ class BoothSessionStorage
             Storage::disk('local')->delete(array_values(array_filter([$photoPath, $videoPath])));
             throw $exception;
         }
-
-        if ($session->video_path !== null) {
-            NormalizeVideo::dispatch($session);
-        }
-
-        return $session;
     }
 
     private function storePhoto(UploadedFile $photo, string $directory): string
@@ -82,7 +81,7 @@ class BoothSessionStorage
         imagecopy($flattened, $source, 0, 0, 0, 0, $width, $height);
 
         ob_start();
-        imagejpeg($flattened, null, 90);
+        imagejpeg($flattened, null, self::JPEG_QUALITY);
         $jpeg = ob_get_clean();
 
         imagedestroy($source);

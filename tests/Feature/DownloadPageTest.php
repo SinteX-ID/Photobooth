@@ -66,8 +66,10 @@ class DownloadPageTest extends TestCase
             ->assertDontSee('Unduh Video');
     }
 
-    public function test_download_page_shows_pending_video_state(): void
+    public function test_legacy_pending_video_is_served_because_no_conversion_runs(): void
     {
+        // Older rows may still store "pending"; the host never converts videos,
+        // so a stored file is immediately downloadable.
         $session = $this->makeSession([
             'video_path' => 'sessions/2026/12/video.mp4',
             'video_status' => 'pending',
@@ -76,8 +78,7 @@ class DownloadPageTest extends TestCase
         $this->get('/d/'.$session->code)
             ->assertOk()
             ->assertSee('Video sesi')
-            ->assertSee('Sedang diproses')
-            ->assertDontSee('Unduh Video');
+            ->assertSee('Unduh Video');
     }
 
     public function test_download_page_shows_ready_video_download(): void
@@ -136,18 +137,18 @@ class DownloadPageTest extends TestCase
         $this->assertSame(1, $session->fresh()->video_downloads);
     }
 
-    public function test_video_download_waits_for_pending_normalization(): void
+    public function test_legacy_pending_video_downloads_instead_of_waiting(): void
     {
         $session = $this->makeSession([
             'video_path' => 'sessions/2026/12/video.mp4',
             'video_status' => 'pending',
         ]);
 
-        $this->get(route('download.video', ['code' => $session->code]))
-            ->assertStatus(409)
-            ->assertSee('masih diproses');
+        $response = $this->get(route('download.video', ['code' => $session->code]));
 
-        $this->assertSame(0, $session->fresh()->video_downloads);
+        $response->assertOk();
+        $response->assertDownload('photobooth-'.$session->code.'.mp4');
+        $this->assertSame(1, $session->fresh()->video_downloads);
     }
 
     public function test_expired_code_returns_410_page(): void

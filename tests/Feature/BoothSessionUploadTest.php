@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Jobs\NormalizeVideo;
 use App\Models\BoothSession;
 use App\Models\Frame;
 use App\Models\Setting;
@@ -10,7 +9,6 @@ use App\Models\Voucher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -32,7 +30,6 @@ class BoothSessionUploadTest extends TestCase
         Cache::flush();
 
         Storage::fake('local');
-        Queue::fake();
 
         Setting::put('require_voucher', 0);
 
@@ -51,6 +48,24 @@ class BoothSessionUploadTest extends TestCase
         // `mimeType()` mirrors what Symfony reports for a real uploaded MP4;
         // the finfo check still inspects the actual bytes.
         return UploadedFile::fake()->createWithContent('take.mp4', $header)->mimeType('video/mp4');
+    }
+
+    private function postMaxSizeBytes(): int
+    {
+        $value = (string) ini_get('post_max_size');
+
+        if (is_numeric($value)) {
+            return (int) $value;
+        }
+
+        $bytes = (int) $value;
+
+        return match (strtoupper(substr($value, -1))) {
+            'K' => $bytes * 1024,
+            'M' => $bytes * 1048576,
+            'G' => $bytes * 1073741824,
+            default => $bytes,
+        };
     }
 
     /**
@@ -107,28 +122,23 @@ class BoothSessionUploadTest extends TestCase
         $this->assertStringEndsWith('/d/'.$code, (string) $response->json('data.download_url'));
         $this->assertSame('none', $response->json('data.video_status'));
         $this->assertNotNull($response->json('data.expires_at'));
-
-        Queue::assertNotPushed(NormalizeVideo::class);
     }
 
-    public function test_video_upload_sets_pending_and_dispatches_normalization(): void
+    public function test_video_upload_is_stored_ready_without_server_conversion(): void
     {
         $response = $this->post(self::ENDPOINT, $this->payload(['video' => $this->mp4()]));
 
         $response->assertCreated();
-        $response->assertJsonPath('data.video_status', 'pending');
+        $response->assertJsonPath('data.video_status', 'ready');
 
         $session = BoothSession::query()->firstOrFail();
-        $this->assertSame('pending', $session->video_status);
+        $this->assertSame('ready', $session->video_status);
         $this->assertMatchesRegularExpression(
             '#^sessions/\d{4}/\d{2}/[0-9a-f-]{36}\.(mp4|webm|mov)$#',
             $session->video_path,
         );
         Storage::disk('local')->assertExists($session->video_path);
-
-        Queue::assertPushed(NormalizeVideo::class, function (NormalizeVideo $job) use ($session): bool {
-            return $job->session->is($session);
-        });
+        $this->assertDatabaseCount('jobs', 0);
     }
 
     public function test_non_image_file_is_rejected(): void
@@ -173,7 +183,7 @@ class BoothSessionUploadTest extends TestCase
     public function test_oversized_video_is_rejected(): void
     {
         $response = $this->post(self::ENDPOINT, $this->payload([
-            'video' => $this->mp4()->size(40961),
+            'video' => $this->mp4()->size(20481),
         ]));
 
         $response->assertStatus(422);
@@ -236,6 +246,23 @@ class BoothSessionUploadTest extends TestCase
         $response->assertStatus(422);
         $this->assertArrayHasKey('voucher_code', $response->json('error.fields'));
         $this->assertSame([], Storage::disk('local')->allFiles('sessions'));
+    }
+
+    public function test_body_dropped_by_post_max_size_returns_payload_too_large(): void
+    {
+        // PHP discards the whole body when it exceeds post_max_size; only
+        // CONTENT_LENGTH reaches PHP, so that is what the middleware sees.
+        $max = $this->postMaxSizeBytes();
+        $this->assertGreaterThan(0, $max, 'post_max_size must be configured');
+
+        $response = $this->withServerVariables(['CONTENT_LENGTH' => (string) ($max + 1)])
+            ->postJson(self::ENDPOINT, []);
+
+        $response->assertStatus(413);
+        $response->assertJsonPath('ok', false);
+        $response->assertJsonPath('error.code', 'payload_too_large');
+        $this->assertStringContainsString('terlalu besar', (string) $response->json('error.message'));
+        $this->assertDatabaseCount('booth_sessions', 0);
     }
 
     public function test_upload_is_rate_limited_to_sixty_per_hour_per_ip(): void

@@ -14,7 +14,7 @@ class SettingSeeder extends Seeder
             'retention_days' => '7',
             'business_name' => 'Nama Usaha',
             'video_enabled' => '1',
-            'video_max_seconds' => '20',
+            'video_max_seconds' => '15',
             'video_audio' => '0',
             'require_voucher' => '0',
             'operator_pin_hash' => null,

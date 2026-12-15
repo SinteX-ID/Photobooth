@@ -5,26 +5,34 @@ x-app-image: &app-image
     context: .
     dockerfile: docker/Dockerfile
     target: runtime
+    args:
+      PHP_VERSION: ${PHP_VERSION:-8.5.1}
   image: photobooth-app:local
 
+# Mirrors the production host: MariaDB 11.4, database queue, file cache.
+# The `cron` profile services run the same commands cPanel cron runs, with the
+# host's disable_functions mirrored (see docker/php/restricted-cli.ini).
 x-app-env: &app-env
   APP_ENV: ${APP_ENV:-local}
   APP_DEBUG: ${APP_DEBUG:-true}
   APP_KEY: ${APP_KEY:-}
-  APP_URL: ${APP_URL:-http://photo.localhost}
+  APP_URL: ${APP_URL:-http://localhost:8000}
   APP_TIMEZONE: Asia/Jakarta
   APP_LOCALE: id
-  DB_CONNECTION: mysql
+  DB_CONNECTION: ${DB_CONNECTION:-mariadb}
   DB_HOST: db
   DB_PORT: 3306
   DB_DATABASE: ${DB_DATABASE:-photobooth}
   DB_USERNAME: ${DB_USERNAME:-photobooth}
   DB_PASSWORD: ${DB_PASSWORD:-secret}
+  DB_CHARSET: ${DB_CHARSET:-utf8mb4}
+  DB_COLLATION: ${DB_COLLATION:-utf8mb4_unicode_ci}
   SESSION_DRIVER: file
   CACHE_STORE: file
   QUEUE_CONNECTION: database
-  # Video normalization can run up to 120s; keep retry_after above worker --timeout.
-  DB_QUEUE_RETRY_AFTER: 200
+
+x-restricted-cli: &restricted-cli
+  PHP_INI_SCAN_DIR: /usr/local/etc/php/conf.d:/opt/photobooth-restricted
 
 services:
   app:
@@ -51,6 +59,8 @@ services:
     environment:
       SERVER_NAME: ":80"
       CADDY_GLOBAL_OPTIONS: "auto_https off"
+    ports:
+      - "8000:80"
     expose:
       - "80"
     volumes:
@@ -79,50 +89,34 @@ services:
     restart: unless-stopped
 
   db:
-    image: mysql:9.7.0
+    image: ${MARIADB_IMAGE:-mariadb:11.4}
     environment:
-      MYSQL_DATABASE: ${DB_DATABASE:-photobooth}
-      MYSQL_USER: ${DB_USERNAME:-photobooth}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootsecret}
+      MARIADB_DATABASE: ${DB_DATABASE:-photobooth}
+      MARIADB_USER: ${DB_USERNAME:-photobooth}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-secret}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootsecret}
     volumes:
-      - db_data:/var/lib/mysql
-      - ./docker/mysql/my.cnf:/etc/mysql/conf.d/photobooth.cnf:ro
+      - mariadb_data:/var/lib/mysql
+      - ./docker/mariadb/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 30s
     restart: unless-stopped
 
-  worker:
-    <<: *app-image
-    command: ["php", "artisan", "queue:work", "--verbose", "--tries=3", "--timeout=180", "--sleep=3", "--max-time=3600"]
-    environment:
-      <<: *app-env
-    volumes:
-      - app_storage:/var/www/html/storage
-      - app_bootstrap_cache:/var/www/html/bootstrap/cache
-    depends_on:
-      db:
-        condition: service_healthy
-      app:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "php artisan queue:monitor default --max=100 >/tmp/queue-monitor.log 2>&1 || pgrep -f 'queue:work' >/dev/null"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 30s
-    restart: unless-stopped
-
+  # One-shot, exactly like the two cPanel cron lines. Run with:
+  #   docker compose --profile cron run --rm scheduler
+  #   docker compose --profile cron run --rm worker
   scheduler:
     <<: *app-image
-    command: ["php", "artisan", "schedule:work"]
+    profiles: ["cron"]
+    command: ["php", "artisan", "schedule:run"]
     environment:
-      <<: *app-env
+      <<: [*app-env, *restricted-cli]
     volumes:
+      - ./docker/php/restricted-cli.ini:/opt/photobooth-restricted/zz-restricted.ini:ro
       - app_storage:/var/www/html/storage
       - app_bootstrap_cache:/var/www/html/bootstrap/cache
     depends_on:
@@ -130,13 +124,33 @@ services:
         condition: service_healthy
       app:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "pgrep -f 'schedule:work' >/dev/null"]
-      interval: 30s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-    restart: unless-stopped
+    restart: "no"
+
+  worker:
+    <<: *app-image
+    profiles: ["cron"]
+    command: ["php", "artisan", "queue:work", "--stop-when-empty", "--max-time=55"]
+    environment:
+      <<: [*app-env, *restricted-cli]
+    volumes:
+      - ./docker/php/restricted-cli.ini:/opt/photobooth-restricted/zz-restricted.ini:ro
+      - app_storage:/var/www/html/storage
+      - app_bootstrap_cache:/var/www/html/bootstrap/cache
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    restart: "no"
+
+  # Composer is not installed on the host and must not run on the server.
+  tools:
+    image: composer:2.8.12
+    profiles: ["dev"]
+    working_dir: /app
+    volumes:
+      - ./:/app
+    entrypoint: ["composer"]
 
   node:
     image: node:22.22.0-alpine
@@ -151,7 +165,7 @@ services:
     restart: unless-stopped
 
 volumes:
-  db_data:
+  mariadb_data:
   app_storage:
   app_bootstrap_cache:
   app_public:

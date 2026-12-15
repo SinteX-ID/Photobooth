@@ -2,8 +2,6 @@
 
 namespace App\Providers;
 
-use App\Support\CommandRunner;
-use App\Support\SymfonyCommandRunner;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -13,7 +11,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->bind(CommandRunner::class, SymfonyCommandRunner::class);
+        //
     }
 
     public function boot(): void

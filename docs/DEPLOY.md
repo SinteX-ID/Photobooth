@@ -1,154 +1,246 @@
-# Deployment notes
+# Deploying to cPanel shared hosting
 
-Production runs the same images as development, via
-`docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`.
-Four containers matter for uploads and video:
+Production is **cPanel shared hosting** (LiteSpeed/lsphp on CloudLinux, PHP
+8.5, MariaDB 11.4). There is no Docker, no root, no SSH requirement, no
+long-running process, and no ffmpeg. This directory (`docs/`) contains the
+only deployment docs that matter; the Docker files are for local development.
 
-| Service | Role |
-|---|---|
-| `app` | PHP-FPM: accepts `POST /api/v1/booth-sessions`, re-encodes the photo with GD |
-| `web` | Caddy: TLS, static assets, reverse proxy to `app` |
-| `worker` | `php artisan queue:work`: runs `App\Jobs\NormalizeVideo` (ffmpeg/ffprobe) |
-| `scheduler` | `php artisan schedule:work` (cleanup, backups) |
+Related: [`SCHEDULING.md`](SCHEDULING.md) (the two cron jobs),
+[`ADMIN.md`](ADMIN.md), [`PRINTING.md`](PRINTING.md).
 
-`ffmpeg`, `ffprobe`, and `nice` are installed in the runtime image
-(`docker/Dockerfile`), so the worker can normalize videos. If the worker is
-stopped, uploads still succeed but `video_status` stays `pending`.
+## 1. Build the release locally
 
-## PHP upload limits (`docker/php.ini`)
+Build on your laptop, upload the result. **Never run Composer or Node on the
+server.**
 
-The limits are baked into the image at `/usr/local/etc/php/conf.d/99-photobooth.ini`.
+```bash
+# PHP dependencies without dev packages, optimised autoloader
+docker compose --profile dev run --rm tools composer install \
+  --no-dev --prefer-dist --no-interaction --optimize-autoloader
 
-| Setting | Value | Why |
+# Frontend assets into public/build
+docker compose run --rm node npm ci
+docker compose run --rm node npm run build
+
+# Then zip the application (PowerShell example)
+Compress-Archive -Path app,bootstrap,config,database,public,resources,routes,storage,vendor,artisan,composer.json,composer.lock -DestinationPath photobooth-release.zip
+```
+
+Do not include `.env`, `node_modules/`, `.git/`, `tests/`, `docker/`,
+`docker-compose*.yml`, or `public/hot`. `public/build/` **is** required.
+`vendor/` **is** required.
+
+## 2. Upload and lay out the files
+
+Upload the zip via **File Manager** or SFTP and extract it outside the web
+root, then point the domain's document root at `public/`:
+
+```
+/home/CPANELUSER/photobooth/        <- application (NOT web-reachable)
+├── app/ bootstrap/ config/ database/ resources/ routes/ storage/ vendor/
+├── artisan
+├── .env                            <- created on the server, never uploaded
+└── public/                         <- document root
+    ├── index.php                   <- adjusted paths (see below)
+    ├── .htaccess
+    ├── build/ frames/ fonts/ sounds/
+    └── ...
+```
+
+In cPanel → **Domains → Manage**, set the document root of the domain or
+subdomain to `public`. If the host only allows `public_html`, the alternative
+is to upload the whole app to `public_html` and edit `public/index.php`:
+
+```php
+// public/index.php — points one level up when the app lives outside public/
+require __DIR__.'/../photobooth/vendor/autoload.php';
+$app = require_once __DIR__.'/../photobooth/bootstrap/app.php';
+```
+
+Either way, **only `public/` is web-reachable**. `.env`, `storage/` and
+`vendor/` must never be inside the document root.
+
+## 3. Create `.env` on the server
+
+Copy `.env.example` to `.env` (File Manager → New File) and set:
+
+```dotenv
+APP_NAME="Photobooth"
+APP_ENV=production
+APP_DEBUG=false
+APP_KEY=base64:...            # generate locally: php artisan key:generate --show
+APP_URL=https://photo.example.com
+
+APP_LOCALE=id
+APP_TIMEZONE=Asia/Jakarta
+LOG_LEVEL=error
+
+DB_CONNECTION=mariadb
+DB_HOST=localhost
+DB_PORT=3306
+DB_DATABASE=cpaneluser_photobooth
+DB_USERNAME=cpaneluser_photobooth
+DB_PASSWORD=...
+DB_CHARSET=utf8mb4
+DB_COLLATION=utf8mb4_unicode_ci   # match SHOW VARIABLES LIKE 'collation%'
+
+SESSION_DRIVER=file
+CACHE_STORE=file
+QUEUE_CONNECTION=database
+FILESYSTEM_DISK=local
+
+MAIL_MAILER=log               # mail() is disabled; send mail over SMTP if needed
+```
+
+`APP_DEBUG=false` is mandatory: with debug on, stack traces can expose
+credentials. `APP_URL` must be the real HTTPS URL (camera access requires
+HTTPS, and the session cookie becomes `Secure` automatically).
+
+## 4. Database
+
+Create the database and user in cPanel → **MySQL® Databases** (grant all
+privileges on that database only). Then run migrations through **Terminal** if
+the host offers it, or through a one-off cron job:
+
+```sh
+/opt/alt/php85/usr/bin/php /home/CPANELUSER/photobooth/artisan migrate --force --seed
+```
+
+The seeder creates the admin user from `ADMIN_EMAIL` / `ADMIN_PASSWORD` in
+`.env`. Set them **before** seeding, then remove them from `.env` afterwards.
+
+Schema changes are migration-only and must be backward compatible: add the new
+column, deploy, backfill, and drop the old one in a later release.
+
+## 5. Permissions
+
+Only these two trees must be writable by the PHP user:
+
+```
+storage/                 (logs, framework cache, sessions, app/private)
+bootstrap/cache/
+```
+
+Set them to `755` for directories / `644` for files (cPanel default) and let
+the host's PHP user own them; do **not** use `777`. `vendor/`, `config/`,
+`public/` and `.env` stay read-only.
+
+## 6. Cron
+
+Two cron jobs, both every minute. Full details and how to verify the PHP path:
+[`SCHEDULING.md`](SCHEDULING.md).
+
+```cron
+* * * * * /opt/alt/php85/usr/bin/php /home/CPANELUSER/photobooth/artisan schedule:run
+* * * * * /opt/alt/php85/usr/bin/php /home/CPANELUSER/photobooth/artisan queue:work --stop-when-empty --max-time=55
+```
+
+## 7. Cache the config and routes
+
+Once `.env` is final, run these on the server (Terminal or one-off cron):
+
+```sh
+/opt/alt/php85/usr/bin/php artisan optimize        # config + routes + views
+/opt/alt/php85/usr/bin/php artisan queue:restart    # if a previous worker is stuck
+```
+
+After **any** `.env` or config change, run `php artisan optimize:clear` then
+`php artisan optimize` again. `bootstrap/cache/` must be writable for this.
+
+## 8. File serving (no symlinks)
+
+Photos and videos live on the **private** disk (`storage/app/private`) and are
+only ever streamed by `DownloadController` with a `Content-Disposition`
+header. There is no `storage:link`, no `public/storage` directory, and no
+`config/filesystems.php` `links` entry — `symlink()` is disabled on the host.
+
+| Route | Response | Counter |
 |---|---|---|
-| `file_uploads` | `On` | required for multipart uploads |
-| `upload_max_filesize` | `64M` | largest single file; request validation caps video at 40 MB |
-| `post_max_size` | `64M` | must cover photo (8 MB) + video (40 MB) + multipart overhead |
-| `max_file_uploads` | `20` | one photo + one video per request; headroom |
-| `memory_limit` | `256M` | GD decode + re-encode of a 1200×1800 canvas |
-| `max_execution_time` | `120` | upload + GD work (ffmpeg runs in the worker, not here) |
-| `max_input_time` | `120` | multipart parsing |
+| `GET /d/{code}` | mobile download page | — |
+| `GET /d/{code}/photo/preview` | inline JPEG preview | — |
+| `GET /d/{code}/photo` | JPEG attachment | `photo_downloads` |
+| `GET /d/{code}/video` | video attachment | `video_downloads` |
 
-Laravel's validation limits are independent and stricter:
-photo `max:8192` KB (8 MB), video `max:40960` KB (40 MB). If PHP rejects a
-payload before Laravel sees it, the API returns the standard `413` error
-envelope (`http_error`); the client shows "Gagal menyimpan".
+Static assets (`public/build`, `public/frames`, `public/fonts`,
+`public/sounds`) are served directly by LiteSpeed. `public/.htaccess` denies
+dotfiles and source/backup extensions, and disables directory listing.
 
-Do not lower `post_max_size` below `48M + overhead`, and remember to rebuild
-the image after changing `docker/php.ini`.
+## 9. Upload limits and video
 
-## Queue timing for video normalization
+The host allows `upload_max_filesize = 64M` and `post_max_size = 64M`, with a
+30 s web timeout and 256 MB memory. A normal session is far below that:
 
-`NormalizeVideo` runs an ffmpeg process with a 120 s hard timeout and verifies
-the result with ffprobe. The timings must stay in this order:
+| Limit | Value | Enforced by |
+|---|---|---|
+| Photo | 8 MB | `StoreBoothSessionRequest` `max:8192` |
+| Video | 20 MB | `StoreBoothSessionRequest` `max:20480` |
+| Video length | 15 s | `video_max_seconds` setting + browser timer |
+| Video bitrate | ~2 Mbps | `VIDEO_BITS_PER_SECOND` in `resources/js/booth/recorder.js` |
+| Session (photo + video) | normally < 20 MB | JPEG quality 0.85 + the above |
 
-- ffmpeg/ffprobe process timeout: **120 s** (`CommandRunner::run(..., 120)`)
-- job `$timeout`: **160 s**
-- worker `queue:work --timeout`: **180 s** (`docker-compose.yml`)
-- database queue `retry_after`: **200 s** (`DB_QUEUE_RETRY_AFTER` in `docker-compose.yml`)
+If PHP drops the whole body because it exceeds `post_max_size`, the API answers
+`413` with `error.code = payload_too_large` and a friendly Indonesian message;
+the kiosk shows it instead of a generic failure.
 
-`retry_after` must be greater than the worker timeout, otherwise a second
-worker can pick up a job that is still running and normalize the same video
-twice. After changing queue code or timings:
+**No server-side video conversion.** ffmpeg does not exist on the host, so the
+browser records MP4 (Safari/iOS and Chrome support `video/mp4`), the server
+stores the bytes as-is, and `video_status` is always `ready` when a file
+exists. When a browser can only record WebM, the file is still stored as
+`.webm`; note that iPhone/iPad Safari cannot play WebM — the browser logs a
+warning and the video may not play on those devices. Server-side conversion is
+explicitly out of scope for this host.
 
-```sh
-docker compose exec app php artisan queue:restart
-docker compose logs -f worker
-```
+Keep `retention_days` (default 7) reasonable: every session keeps a JPEG plus
+a video on a shared-hosting quota.
 
-`video_status` lifecycle: `none` (no video) → `pending` (uploaded, job queued)
-→ `ready` (MP4/H.264 stored) or `failed` (retried 3 times; the original upload
-is kept). The download page hides the video button while the status is
-`pending` or `failed` and shows an explanatory note instead.
+## 10. Manual checks after deploy
 
-## Download page and QR links
-
-The public download pages are served by `DownloadController`:
-
-| Route | Purpose |
-|---|---|
-| `GET /d/{code}` | mobile download page (valid code, not expired) |
-| `GET /d/{code}/photo/preview` | inline JPEG preview used by the page; does not increment counters |
-| `GET /d/{code}/photo` | JPEG attachment; increments `photo_downloads` |
-| `GET /d/{code}/video` | MP4 attachment once `video_status=ready`; increments `video_downloads` |
-
-Codes are lowercase 12-character alphanumeric strings; the lookup normalizes
-whatever casing the visitor used. Expired sessions return `410`, unknown codes
-return a friendly `404`, and a video that is still normalizing returns `409`.
-
-The QR is generated client-side by the kiosk, not by the server. It points to
-`{public_base_url}/d/{code}`, falling back to `window.location.origin` when the
-setting is empty. Set the setting to the public HTTPS domain in production:
+There is no local PHP on the host except the Selector binary; use it directly.
 
 ```sh
-docker compose exec app php artisan tinker --execute="App\Models\Setting::put('public_base_url', 'https://photo.example.com');"
+# From Terminal, or as a one-off cron, in the project root:
+/opt/alt/php85/usr/bin/php artisan about
+/opt/alt/php85/usr/bin/php artisan booth:cron-check
 ```
 
-If the kiosk is opened on `localhost` (needed for camera access without HTTPS),
-a phone cannot use a `localhost` QR. Set `public_base_url` to the server's LAN
-address for local phone testing, as described in the README.
+Then, from any machine:
 
-Invalid-code attempts are limited by the `download-codes` limiter: **30
-attempts per hour per IP**. Valid page views and file downloads do not touch
-this limiter, so a visitor can refresh a working page without being blocked.
-The page starts only the photo download automatically; video downloads are
-always manual, and iPhone Safari is shown a long-press hint instead.
+```bash
+# health endpoint
+curl -i https://photo.example.com/up
 
-## Storage and retention
+# API settings
+curl -i https://photo.example.com/api/v1/settings
 
-Uploads live on the private local disk (`storage/app/private`) inside the
-`app_storage` volume:
-
-```
-storage/app/private/sessions/YYYY/MM/<uuid>.jpg
-storage/app/private/sessions/YYYY/MM/<uuid>.mp4
-```
-
-The photo is re-encoded through GD, so EXIF/metadata is stripped. Sessions
-expire after `retention_days` (default 7); the cleanup command removes files
-before rows. Back up the `app_storage` volume together with the database.
-
-## Upload rate limit
-
-`POST /api/v1/booth-sessions` uses the named limiter `uploads`: **60 requests
-per hour per IP**. It is registered in `app/Providers/AppServiceProvider.php`
-and returns the standard `429` envelope.
-
-## Manual checks
-
-```sh
-# valid upload
+# valid upload (use a real JPEG)
 curl -i -F photo=@sheet.jpg -F photo_mode=4 -F frame_id=1 \
-  -F device_id=kiosk-1 http://photo.localhost/api/v1/booth-sessions
-
-# with a video
-curl -i -F photo=@sheet.jpg -F video=@take.webm -F photo_mode=4 \
-  -F frame_id=1 http://photo.localhost/api/v1/booth-sessions
+  -F device_id=kiosk-1 https://photo.example.com/api/v1/booth-sessions
 ```
 
-Then check `booth_sessions.video_status` and
-`storage/app/private/sessions/YYYY/MM/`. `ready` means the MP4 exists and the
-original was deleted.
-
-### Testing an upload failure
-
-The kiosk must already be loaded, because stopping `web` also stops loading new
-pages:
-
-1. Start a session and go to screen 5.
-2. `docker compose stop web`
-3. Tap "Lanjut". The XHR fails; the screen shows "Gagal menyimpan" and
-   "Coba lagi", and the composed photo stays in memory.
-4. `docker compose start web`, tap "Coba lagi". The retried request returns 201
-   and the code appears.
+Open the returned `/d/{code}` URL. Confirm:
+- the photo preview loads and the photo download starts,
+- `storage/app/private/sessions/YYYY/MM/` contains the `.jpg` and any video,
+- `/admin` loads over HTTPS and login works,
+- `booth:cron-check` reports a fresh heartbeat and `pending jobs = 0` after a
+  minute.
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
-| `413` from the API | `post_max_size` / `upload_max_filesize` in `docker/php.ini` |
-| `video_status=pending` forever | worker running? `docker compose logs worker` |
-| `video_status=failed` | ffmpeg/ffprobe errors in worker logs; original file is kept |
+| `500` on every page | `storage/logs/laravel.log`; usually `storage/` or `bootstrap/cache/` not writable, or a stale `bootstrap/cache/config.php` after a `.env` change (`artisan optimize:clear`) |
+| `403` from LiteSpeed | document root points at the project root instead of `public/` |
+| `404` on `/d/{code}` | `.htaccess` not uploaded, `mod_rewrite` off, or code expired |
+| `413` at upload | `payload_too_large` is expected when PHP rejects a >64 MB request; check real video size |
+| Photos/videos missing | `storage/app/private` not writable, or `FILESYSTEM_DISK` not `local` |
+| Heartbeat stale | scheduler cron not running or using the wrong PHP path |
+| `pending jobs` grows | queue cron failing; read `storage/logs/queue.log` |
+| Video does not play on iPhone | the browser recorded WebM; re-record on Safari or accept MP4-only |
 | `419`/CSRF | uploads are API routes; a CSRF token must not be sent |
-| 502 from Caddy | `app` container health (`php-fpm -t`) |
-| Disk full | `docker compose exec app df -h storage/app/private`; run cleanup |
+
+## Optional VPS (not used for this deployment)
+
+A hardened Docker Compose variant is kept in
+[`optional-vps/docker-compose.prod.yml`](optional-vps/docker-compose.prod.yml)
+for a future self-managed VPS. It is **not** part of the current target and
+requires root, a Docker daemon and long-running workers.
