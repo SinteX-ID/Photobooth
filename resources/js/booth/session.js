@@ -1,5 +1,13 @@
 import { state, setCapture, totalPhotos, resetPhotos, resetUpload } from './state.js';
-import { startCamera, stopCamera, listCameras, mapCameraError, getRememberedDeviceId } from './camera.js';
+import {
+  startCamera,
+  stopCamera,
+  listCameras,
+  mapCameraError,
+  getRememberedDeviceId,
+  rememberDeviceId,
+  forgetDeviceId,
+} from './camera.js';
 import { createSessionRecorder } from './recorder.js';
 import { normalizeFilter, filterCss } from './filters.js';
 
@@ -446,6 +454,22 @@ export function createCaptureSession(ui, { onLeaveToNext } = {}) {
     render();
   }
 
+  /** Remember a camera choice and restart the preview when it is running. */
+  function setCamera(deviceId) {
+    const value = String(deviceId || '');
+    if (value) rememberDeviceId(value);
+    else forgetDeviceId();
+
+    if (ui.cameraSelect) ui.cameraSelect.value = value;
+
+    // Only touch the stream when the camera screen is actually live.
+    if (state.capture.status === 'ready') ensureCamera();
+  }
+
+  function getCameraDeviceId() {
+    return ui.cameraSelect?.value || getRememberedDeviceId() || state.cameraDeviceId || '';
+  }
+
   function bind() {
     ui.shutterBtn.addEventListener('click', (e) => {
       e.preventDefault();
@@ -464,8 +488,11 @@ export function createCaptureSession(ui, { onLeaveToNext } = {}) {
       if (typeof onLeaveToNext === 'function') onLeaveToNext();
     });
     ui.cameraSelect.addEventListener('change', async () => {
-      state.cameraDeviceId = ui.cameraSelect.value || '';
-      if (ui.cameraSelect.value) localStorage.setItem('photobooth.cameraDeviceId', ui.cameraSelect.value);
+      // Same persistence path as setCamera() so the operator menu and the
+      // on-screen select cannot disagree.
+      if (ui.cameraSelect.value) rememberDeviceId(ui.cameraSelect.value);
+      else forgetDeviceId();
+
       if (state.capture.status !== 'countdown' && state.capture.status !== 'capturing') {
         await ensureCamera();
       }
@@ -509,6 +536,6 @@ export function createCaptureSession(ui, { onLeaveToNext } = {}) {
   refreshVideoDebug();
   render();
 
-  return { open, leave, ensureCamera, showReview, recorder, setFilter };
+  return { open, leave, ensureCamera, showReview, recorder, setFilter, setCamera, getCameraDeviceId };
 
 }

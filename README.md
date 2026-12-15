@@ -168,6 +168,25 @@ procedure, host limits and verification steps are in
 - **Pengaturan** — business name, countdown, retention, video and print
   switches, public base URL, hashed operator PIN and the business logo shown on
   the welcome screen.
+- **Voucher** — generate up to 100 readable 8-character codes at a time
+  (alphabet without `0/O` and `1/I`), print a sheet, filter by status and delete
+  unused codes. Used codes stay for the session history.
+
+### Booth access
+
+With **Wajibkan kode voucher** off (default) the booth behaves exactly as before.
+
+- **Voucher mode** — the welcome screen shows an on-screen keypad. Posting
+  `POST /api/v1/vouchers/redeem` reserves the code (`used_at`) and returns a
+  15-minute signed token; the upload endpoint accepts that token once and links
+  the code to the session, so a screenshot of the code cannot be reused.
+  A `?voucher=CODE` link only prefills the keypad.
+- **Operator mode** — long-press (1.5 s) the brandmark on the welcome screen to
+  open the PIN pad. A correct PIN (`operator_pin_hash` from Pengaturan) returns a
+  30-minute token that starts sessions without a voucher and opens a small menu
+  (start session, restart session, switch camera, pending uploads, admin link).
+  Wrong PINs are rate limited (5/min, 30/hour per IP); without a configured PIN
+  the endpoint answers `403 operator_unavailable`.
 
 Uploaded overlays and logos are re-encoded with GD into `public/frames` and
 `public/branding` with random names, so those two directories must be writable

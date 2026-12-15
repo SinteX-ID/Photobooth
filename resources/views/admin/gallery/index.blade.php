@@ -43,7 +43,7 @@
             @method('DELETE')
             <div class="admin-gallery-bar">
                 <label class="admin-checkbox">
-                    <input type="checkbox" data-gallery-select-all>
+                    <input type="checkbox" data-bulk-select-all>
                     <span>Pilih semua di halaman ini</span>
                 </label>
                 <button type="submit" class="btn btn-danger btn-sm">Hapus terpilih</button>
@@ -54,7 +54,7 @@
                     <li class="admin-gallery-card">
                         <label class="admin-gallery-check">
                             <input type="checkbox" name="ids[]" value="{{ $session->id }}"
-                                   aria-label="Pilih sesi {{ $session->code }}" data-gallery-checkbox>
+                                   aria-label="Pilih sesi {{ $session->code }}" data-bulk-checkbox>
                         </label>
 
                         <a class="admin-gallery-thumb" href="{{ route('admin.gallery.show', $session) }}">

@@ -1,10 +1,12 @@
-import { state, setState, resetPhotos, totalPhotos } from './state.js';
+import { state, setState, resetPhotos, totalPhotos, hasBoothAccess, clearAccessToken } from './state.js';
 import { createCaptureSession } from './session.js';
 import { composeFinal, createDummyPhotos, checkFrameOverlay, checkMode4Duplication } from './compose.js';
 import { FILTERS, filterCss, normalizeFilter, setForcePixelFallback } from './filters.js';
 import { uploadSession, retryUpload, hasPendingUpload } from './upload.js';
 import { renderQr, clearQr } from './qr.js';
 import { runPrintJob, recordPrint, isTwoUp, buildPrintSheet, clearPrintLayer } from './print.js';
+import { initVoucherGate, boothRequiresVoucher } from './voucher.js';
+import { initOperatorMode } from './operator.js';
 
 const SCREENS = ['welcome', 'count', 'frame', 'camera', 'next'];
 
@@ -233,6 +235,8 @@ function wireCameraSession() {
 
 let composeRun = 0;
 let captureSession = null;
+let voucherGate = null;
+let operatorMode = null;
 let printCopies = 1;
 let printing = false;
 let pendingPrintCount = 0;
@@ -298,6 +302,9 @@ function uploadProgressHandler(revision) {
 
 function applyUploadSuccess(revision, data) {
   if (state.upload.revision !== revision) return;
+
+  // A voucher token is single-use: the server just consumed it.
+  clearAccessToken('voucher');
 
   state.upload = {
     ...state.upload,
@@ -547,9 +554,8 @@ function openVideoModal() {
   player.play().catch(() => {});
 }
 
-function finishSession() {
-  if (state.upload.status !== 'saved') return;
-
+/** Shared reset: stop media, drop the session, return to the welcome screen. */
+function resetBoothState() {
   closeVideoModal();
   closePrintReview();
   clearPrintLayer();
@@ -577,6 +583,24 @@ function finishSession() {
   setResultStatus('Belum ada hasil.');
   renderUploadUi();
   showScreen('welcome');
+}
+
+function finishSession() {
+  if (state.upload.status !== 'saved') return;
+
+  clearAccessToken('voucher');
+  resetBoothState();
+  voucherGate?.refresh();
+}
+
+/** Operator "mulai ulang": same reset without requiring a saved upload. */
+function restartSession() {
+  // Never throw away a session that is still uploading.
+  if (state.upload.status === 'uploading') return false;
+
+  resetBoothState();
+  voucherGate?.refresh();
+  return true;
 }
 
 function renderUploadUi() {
@@ -828,6 +852,12 @@ function wireResultScreen() {
 
 function wireNavigation(session) {
   qs('[data-action="start"]')?.addEventListener('click', () => {
+    // Voucher mode blocks the start button until a code (or an operator
+    // unlock) is held. The keypad sits on the same screen.
+    if (boothRequiresVoucher() && !hasBoothAccess()) {
+      voucherGate?.showHint('Masukkan kode voucher dulu untuk memulai sesi.');
+      return;
+    }
     showScreen('count');
   });
 
@@ -883,12 +913,29 @@ async function bootstrap() {
   captureSession = wireCameraSession();
   wireNavigation(captureSession);
   wireResultScreen();
+
+  voucherGate = initVoucherGate({
+    onUnlocked: () => showScreen('count'),
+  });
+
+  operatorMode = initOperatorMode({
+    session: captureSession,
+    onStartSession: () => {
+      voucherGate?.refresh();
+      showScreen('count');
+    },
+    onRestartSession: () => restartSession(),
+    onLocked: () => voucherGate?.refresh(),
+  });
+
   await loadBootData();
+  voucherGate.refresh();
   setPrintCopies(state.settings.print_copies_default || 1);
 
   window.__photobooth = {
     state,
     session: captureSession,
+    access: { voucher: voucherGate, operator: operatorMode },
     showScreen,
     renderResultPreview,
     setFilter: (name) => captureSession.setFilter(name),

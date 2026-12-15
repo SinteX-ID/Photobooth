@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Setting;
+use App\Support\SessionToken;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -33,11 +34,17 @@ class StoreBoothSessionRequest extends FormRequest
             'photo_mode' => ['required', 'integer', 'in:4,8'],
             'frame_id' => ['required', 'integer', 'exists:frames,id'],
             'device_id' => ['nullable', 'string', 'max:50'],
+            // Token issued by /vouchers/redeem or /operator/verify. Required by
+            // the access check below when vouchers are on.
+            'access_token' => ['nullable', 'string', 'max:1024'],
             'voucher_code' => [
                 'nullable',
                 'string',
                 'max:32',
-                Rule::requiredIf(fn (): bool => (int) Setting::get('require_voucher', 0) === 1),
+                // Legacy v1 field: only required when vouchers are on and the
+                // client did not send a token instead.
+                Rule::requiredIf(fn (): bool => (int) Setting::get('require_voucher', 0) === 1
+                    && trim((string) $this->input('access_token')) === ''),
             ],
         ];
     }
@@ -53,8 +60,27 @@ class StoreBoothSessionRequest extends FormRequest
             function (Validator $validator): void {
                 $this->assertRealMimeType($validator, 'photo');
                 $this->assertRealMimeType($validator, 'video');
+                $this->assertAccessToken($validator);
             },
         ];
+    }
+
+    /**
+     * Parsed access-token claims. Validated in after(), so the controller and
+     * the storage service can trust a non-null result.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function accessClaims(): ?array
+    {
+        $token = trim((string) $this->input('access_token'));
+
+        if ($token === '') {
+            return null;
+        }
+
+        return SessionToken::parse($token, SessionToken::PURPOSE_VOUCHER)
+            ?? SessionToken::parse($token, SessionToken::PURPOSE_OPERATOR);
     }
 
     /**
@@ -72,6 +98,8 @@ class StoreBoothSessionRequest extends FormRequest
             'photo_mode.in' => 'Jumlah foto harus 4 atau 8.',
             'frame_id.exists' => 'Frame yang dipilih tidak tersedia.',
             'voucher_code.required' => 'Kode voucher wajib diisi.',
+            'access_token.string' => 'Token akses tidak valid.',
+            'access_token.max' => 'Token akses terlalu panjang.',
         ];
     }
 
@@ -87,7 +115,30 @@ class StoreBoothSessionRequest extends FormRequest
             'frame_id' => 'frame',
             'device_id' => 'perangkat',
             'voucher_code' => 'kode voucher',
+            'access_token' => 'token akses',
         ];
+    }
+
+    private function assertAccessToken(Validator $validator): void
+    {
+        // Without vouchers the kiosk never sends a token; ignore a stale one so
+        // the flow stays exactly as before.
+        if ((int) Setting::get('require_voucher', 0) !== 1) {
+            return;
+        }
+
+        $token = trim((string) $this->input('access_token'));
+
+        if ($token === '') {
+            return;
+        }
+
+        if ($this->accessClaims() === null) {
+            $validator->errors()->add(
+                'access_token',
+                'Sesi tidak valid atau sudah kedaluwarsa. Masukkan ulang kode voucher atau PIN operator.',
+            );
+        }
     }
 
     private function assertRealMimeType(Validator $validator, string $field): void

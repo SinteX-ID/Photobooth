@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Voucher extends Model
 {
@@ -13,6 +14,7 @@ class Voucher extends Model
     protected $fillable = [
         'code',
         'used_at',
+        'session_id',
     ];
 
     /** @return array<string, string> */
@@ -20,6 +22,12 @@ class Voucher extends Model
     {
         return [
             'used_at' => 'datetime',
+            'session_id' => 'integer',
         ];
+    }
+
+    public function session(): BelongsTo
+    {
+        return $this->belongsTo(BoothSession::class, 'session_id');
     }
 }

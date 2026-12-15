@@ -3,8 +3,8 @@
 namespace Database\Factories;
 
 use App\Models\Voucher;
+use App\Services\VoucherCodeGenerator;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Str;
 
 /**
  * @extends Factory<Voucher>
@@ -17,8 +17,10 @@ class VoucherFactory extends Factory
     public function definition(): array
     {
         return [
-            'code' => strtoupper(Str::random(10)),
+            // Real codes are 8 characters from the printable alphabet.
+            'code' => VoucherCodeGenerator::makeCode(),
             'used_at' => null,
+            'session_id' => null,
         ];
     }
 

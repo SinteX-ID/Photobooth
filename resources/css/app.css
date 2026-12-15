@@ -705,3 +705,278 @@
     object-fit: fill;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Voucher gate (welcome screen)
+--------------------------------------------------------------------------- */
+
+.welcome-voucher {
+  width: 440px;
+  flex: 0 0 auto;
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 2px solid var(--border);
+  box-shadow: 0 18px 40px rgba(8, 5, 20, 0.45);
+}
+
+.welcome-voucher[hidden] {
+  display: none !important;
+}
+
+.voucher-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.voucher-display {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.voucher-slot {
+  display: grid;
+  place-items: center;
+  height: 52px;
+  border-radius: var(--radius-sm);
+  border: 2px dashed rgba(74, 63, 122, 0.9);
+  background: rgba(20, 16, 42, 0.5);
+  color: var(--muted);
+  font-size: 24px;
+  font-weight: var(--fw-bold);
+}
+
+.voucher-slot.is-filled {
+  border-style: solid;
+  border-color: var(--accent);
+  background: rgba(255, 77, 141, 0.14);
+  color: var(--text);
+}
+
+.voucher-message {
+  margin: 0;
+  font-size: 16px;
+  color: var(--danger);
+}
+
+.voucher-message[data-state='info'] {
+  color: var(--muted);
+}
+
+.voucher-message[data-state='success'] {
+  color: var(--success);
+}
+
+.voucher-keypad {
+  display: grid;
+  /* 6 columns keep every key at least 56px wide inside the 440px card. */
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.voucher-key {
+  min-height: 56px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 20px;
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.voucher-key:hover {
+  border-color: var(--accent);
+}
+
+.voucher-key:focus-visible {
+  outline: 3px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+.voucher-key-action {
+  color: var(--muted);
+  background: rgba(20, 16, 42, 0.45);
+}
+
+.voucher-key-wide {
+  grid-column: span 2;
+  font-size: 16px;
+}
+
+.voucher-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 10px;
+}
+
+.voucher-btn {
+  min-height: 56px;
+  padding: 0 16px;
+  font-size: 20px;
+}
+
+/* ---------------------------------------------------------------------------
+   Operator PIN + menu dialogs
+--------------------------------------------------------------------------- */
+
+.operator-dialog {
+  width: min(92vw, 520px);
+  max-width: 520px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+}
+
+.operator-dialog::backdrop {
+  background: rgba(8, 5, 20, 0.82);
+}
+
+.operator-dialog-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 2px solid var(--border);
+  box-shadow: 0 24px 60px rgba(8, 5, 20, 0.55);
+}
+
+.operator-dialog-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.operator-dialog-head .eyebrow {
+  margin-bottom: 0;
+}
+
+.operator-pin-display {
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: rgba(20, 16, 42, 0.5);
+  color: var(--accent-2);
+  font-size: 28px;
+  letter-spacing: 0.4em;
+}
+
+.operator-message {
+  margin: 0;
+  font-size: 16px;
+  color: var(--danger);
+}
+
+.operator-message[data-state='info'] {
+  color: var(--muted);
+}
+
+.operator-message[hidden] {
+  display: none !important;
+}
+
+.operator-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.operator-key {
+  min-height: 64px;
+  border-radius: 16px;
+  border: 2px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 24px;
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+
+.operator-key:hover {
+  border-color: var(--accent);
+}
+
+.operator-key:focus-visible {
+  outline: 3px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+.operator-key-action {
+  color: var(--muted);
+  background: rgba(20, 16, 42, 0.45);
+}
+
+.operator-dialog-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.operator-btn {
+  min-height: 56px;
+  padding: 0 16px;
+  font-size: 18px;
+}
+
+.operator-menu {
+  width: min(92vw, 560px);
+  max-width: 560px;
+}
+
+.operator-menu-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.operator-status {
+  margin: 0;
+  font-size: 16px;
+  color: var(--success);
+}
+
+.operator-menu-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.operator-camera {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.operator-hint {
+  margin: 0;
+  font-size: var(--fs-caption);
+  color: var(--muted);
+}
+
+.operator-pending {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.operator-pending strong {
+  color: var(--text);
+}

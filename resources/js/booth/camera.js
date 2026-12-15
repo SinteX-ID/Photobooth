@@ -20,6 +20,12 @@ export function rememberDeviceId(deviceId) {
   }
 }
 
+/** Forget the stored camera so the next take uses the browser default. */
+export function forgetDeviceId() {
+  localStorage.removeItem(STORAGE_KEYS.cameraDeviceId);
+  state.cameraDeviceId = '';
+}
+
 export function stopCamera(videoEl, streamRef) {
   const stream = streamRef?.current || videoEl?.srcObject;
   if (stream && typeof stream.getTracks === 'function') {

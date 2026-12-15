@@ -313,14 +313,14 @@ function initSlotChecker() {
 }
 
 /* ---------------------------------------------------------------------------
-   Gallery bulk selection.
+   Bulk selection (gallery and voucher tables).
 --------------------------------------------------------------------------- */
 
-function initGalleryBulk() {
-  const selectAll = document.querySelector('[data-gallery-select-all]');
+function initBulkSelection() {
+  const selectAll = document.querySelector('[data-bulk-select-all]');
   if (!selectAll) return;
 
-  const boxes = () => Array.from(document.querySelectorAll('[data-gallery-checkbox]'));
+  const boxes = () => Array.from(document.querySelectorAll('[data-bulk-checkbox]')).filter((box) => !box.disabled);
 
   selectAll.addEventListener('change', () => {
     boxes().forEach((box) => { box.checked = selectAll.checked; });
@@ -332,6 +332,16 @@ function initGalleryBulk() {
       selectAll.checked = all.length > 0 && all.every((item) => item.checked);
       selectAll.indeterminate = !selectAll.checked && all.some((item) => item.checked);
     });
+  });
+}
+
+/* ---------------------------------------------------------------------------
+   Voucher print sheet: the toolbar print button is the only JS it needs.
+--------------------------------------------------------------------------- */
+
+function initPrintSheet() {
+  document.querySelectorAll('[data-print-now]').forEach((button) => {
+    button.addEventListener('click', () => window.print());
   });
 }
 
@@ -356,6 +366,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initConfirm();
   initFrameReorder();
   initSlotChecker();
-  initGalleryBulk();
+  initBulkSelection();
   initFrameUpload();
+  initPrintSheet();
 });

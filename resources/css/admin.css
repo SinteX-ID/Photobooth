@@ -1211,3 +1211,123 @@
     text-align: left;
   }
 }
+
+/* ---------- Utilities ---------- */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Vouchers ---------- */
+
+.admin-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-filter-chips .admin-chip {
+  text-decoration: none;
+}
+
+.admin-table-wrap {
+  overflow-x: auto;
+  margin-top: 12px;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 12px 10px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid rgba(74, 63, 122, 0.5);
+}
+
+.admin-table th {
+  font-size: 12px;
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.admin-table tbody tr:hover {
+  background: rgba(47, 37, 88, 0.35);
+}
+
+.admin-table-check {
+  width: 44px;
+}
+
+.admin-table input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.admin-table-actions {
+  text-align: right;
+}
+
+.admin-voucher-code {
+  font-family: ui-monospace, 'Courier New', monospace;
+  font-size: 16px;
+  letter-spacing: 0.14em;
+  color: var(--accent-2);
+}
+
+.admin-usage {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-usage-row {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-usage-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.admin-usage-track {
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(74, 63, 122, 0.35);
+  overflow: hidden;
+}
+
+.admin-usage-fill {
+  display: block;
+  height: 100%;
+  width: var(--usage, 0%);
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+
+.admin-usage-value {
+  font-size: 13px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FrameController;
 use App\Http\Controllers\Admin\GalleryController;
 use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\VoucherController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -42,7 +43,9 @@ Route::delete('gallery/{session}', [GalleryController::class, 'destroy'])->name(
 Route::get('settings', [SettingsController::class, 'edit'])->name('settings.index');
 Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
 
-Route::view('vouchers', 'admin.placeholder', [
-    'title' => 'Voucher',
-    'description' => 'Buat dan pantau kode voucher untuk sesi gratis.',
-])->name('vouchers.index');
+// Vouchers: generate, list, print and delete unused codes.
+Route::get('vouchers', [VoucherController::class, 'index'])->name('vouchers.index');
+Route::post('vouchers', [VoucherController::class, 'store'])->name('vouchers.store');
+Route::get('vouchers/print', [VoucherController::class, 'print'])->name('vouchers.print');
+Route::delete('vouchers', [VoucherController::class, 'destroyMany'])->name('vouchers.destroy-many');
+Route::delete('vouchers/{voucher}', [VoucherController::class, 'destroy'])->name('vouchers.destroy');

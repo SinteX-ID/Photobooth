@@ -6,9 +6,11 @@ use App\Models\BoothSession;
 use App\Models\Frame;
 use App\Models\Setting;
 use App\Models\Voucher;
+use App\Support\SessionToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -246,6 +248,82 @@ class BoothSessionUploadTest extends TestCase
         $response->assertStatus(422);
         $this->assertArrayHasKey('voucher_code', $response->json('error.fields'));
         $this->assertSame([], Storage::disk('local')->allFiles('sessions'));
+    }
+
+    /** Redeem through the API and return the signed token. */
+    private function redeem(Voucher $voucher): string
+    {
+        return (string) $this->postJson('/api/v1/vouchers/redeem', ['code' => $voucher->code])
+            ->assertOk()
+            ->json('data.token');
+    }
+
+    public function test_a_redeemed_voucher_token_is_single_use(): void
+    {
+        Setting::put('require_voucher', 1);
+        $voucher = Voucher::factory()->create();
+        $token = $this->redeem($voucher);
+
+        $this->post(self::ENDPOINT, $this->payload(['access_token' => $token]))
+            ->assertCreated();
+
+        $session = BoothSession::query()->firstOrFail();
+        $voucher->refresh();
+
+        $this->assertNotNull($voucher->used_at);
+        $this->assertSame($session->id, $voucher->session_id);
+
+        $storedAfterFirst = Storage::disk('local')->allFiles('sessions');
+
+        $replay = $this->post(self::ENDPOINT, $this->payload(['access_token' => $token]));
+
+        $replay->assertStatus(422);
+        $this->assertArrayHasKey('access_token', $replay->json('error.fields'));
+        $this->assertDatabaseCount('booth_sessions', 1);
+        $this->assertSame($storedAfterFirst, Storage::disk('local')->allFiles('sessions'));
+    }
+
+    public function test_an_operator_token_starts_a_session_without_a_voucher(): void
+    {
+        Setting::put('require_voucher', 1);
+        Setting::put('operator_pin_hash', Hash::make('4321'));
+
+        $token = (string) $this->postJson('/api/v1/operator/verify', ['pin' => '4321'])
+            ->assertOk()
+            ->json('data.token');
+
+        $this->post(self::ENDPOINT, $this->payload(['access_token' => $token]))
+            ->assertCreated();
+
+        $this->assertDatabaseCount('booth_sessions', 1);
+        $this->assertSame(0, Voucher::query()->count());
+    }
+
+    public function test_garbage_and_expired_tokens_are_rejected(): void
+    {
+        Setting::put('require_voucher', 1);
+
+        $this->post(self::ENDPOINT, $this->payload(['access_token' => 'garbage']))
+            ->assertStatus(422)
+            ->assertJsonStructure(['error' => ['fields' => ['access_token']]]);
+
+        $expired = SessionToken::issue(SessionToken::PURPOSE_VOUCHER, ['vid' => 1], -120);
+
+        $this->post(self::ENDPOINT, $this->payload(['access_token' => $expired]))
+            ->assertStatus(422)
+            ->assertJsonStructure(['error' => ['fields' => ['access_token']]]);
+
+        $this->assertDatabaseCount('booth_sessions', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles('sessions'));
+    }
+
+    public function test_tokens_are_ignored_when_vouchers_are_off(): void
+    {
+        Setting::put('require_voucher', 0);
+
+        // A stale token from an old page must not break the normal flow.
+        $this->post(self::ENDPOINT, $this->payload(['access_token' => 'garbage']))
+            ->assertCreated();
     }
 
     public function test_body_dropped_by_post_max_size_returns_payload_too_large(): void

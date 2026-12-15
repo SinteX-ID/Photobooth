@@ -36,8 +36,12 @@ export const state = {
   filter: 'normal',
   // Stable kiosk identifier sent with each upload (max 50 chars).
   deviceId: createDeviceId(),
-  // Temporary source until the Fase 13 voucher keypad exists.
+  // Legacy ?voucher=CODE prefill for the keypad; the code itself is redeemed
+  // through the API and never sent with the upload.
   voucherCode: readVoucherFromUrl(),
+  // Short-lived access tokens kept only in memory: { token, expiresAt } by
+  // purpose ('voucher' | 'operator').
+  access: { voucher: null, operator: null },
   // { status, progress, error, code, downloadUrl, videoStatus, revision }.
   upload: {
     status: 'idle',
@@ -84,6 +88,42 @@ export function setCapture(patch) {
 
 export function totalPhotos() {
   return Number(state.mode) === 8 ? 8 : 4;
+}
+
+/** Keep a redeemed/issued token in memory until it expires. */
+export function setAccessToken(purpose, token, expiresInSeconds) {
+  const ttl = Math.max(0, Number(expiresInSeconds) || 0);
+  state.access[purpose] = {
+    token: String(token || ''),
+    expiresAt: Date.now() + ttl * 1000,
+  };
+  return state.access[purpose];
+}
+
+/** Current token for a purpose, or '' once it has expired. */
+export function getAccessToken(purpose) {
+  const entry = state.access?.[purpose];
+  if (!entry || !entry.token) return '';
+  if (entry.expiresAt <= Date.now()) {
+    state.access[purpose] = null;
+    return '';
+  }
+  return entry.token;
+}
+
+export function accessExpiry(purpose) {
+  const entry = state.access?.[purpose];
+  if (!entry || !entry.token || entry.expiresAt <= Date.now()) return null;
+  return new Date(entry.expiresAt);
+}
+
+export function clearAccessToken(purpose) {
+  if (state.access) state.access[purpose] = null;
+}
+
+/** True when a voucher or operator token can open a session. */
+export function hasBoothAccess() {
+  return Boolean(getAccessToken('operator') || getAccessToken('voucher'));
 }
 
 export function resetPhotos() {

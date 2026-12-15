@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\BoothSession;
 use App\Models\Setting;
 use App\Models\Voucher;
+use App\Support\SessionToken;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -25,7 +26,7 @@ class BoothSessionStorage
     private const JPEG_QUALITY = 85;
 
     /**
-     * @param  array{photo_mode: int|string, frame_id: int|string, device_id?: string|null, voucher_code?: string|null}  $data
+     * @param  array{photo_mode: int|string, frame_id: int|string, device_id?: string|null, voucher_code?: string|null, access?: array<string, mixed>|null}  $data
      */
     public function store(UploadedFile $photo, ?UploadedFile $video, array $data): BoothSession
     {
@@ -36,9 +37,11 @@ class BoothSessionStorage
 
         try {
             return DB::transaction(function () use ($data, $photoPath, $videoPath): BoothSession {
-                $this->consumeVoucher($data['voucher_code'] ?? null);
+                $access = is_array($data['access'] ?? null) ? $data['access'] : null;
 
-                return BoothSession::query()->create([
+                $this->consumeVoucher($data['voucher_code'] ?? null, $access);
+
+                $session = BoothSession::query()->create([
                     'photo_path' => $photoPath,
                     'video_path' => $videoPath,
                     'video_status' => $videoPath !== null ? 'ready' : 'none',
@@ -47,6 +50,12 @@ class BoothSessionStorage
                     'device_id' => $this->normalizeDeviceId($data['device_id'] ?? null),
                     'expires_at' => now()->addDays($this->retentionDays()),
                 ]);
+
+                // A redeemed voucher token is single-use: claiming it inside the
+                // transaction makes a replay roll the session back as well.
+                $this->claimVoucherToken($access, $session);
+
+                return $session;
             });
         } catch (Throwable $exception) {
             // The filesystem is not transactional: remove anything we already wrote.
@@ -119,9 +128,27 @@ class BoothSessionStorage
         };
     }
 
-    private function consumeVoucher(?string $code): void
+    /**
+     * @param  array<string, mixed>|null  $access
+     *
+     * @throws ValidationException
+     */
+    private function consumeVoucher(?string $code, ?array $access): void
     {
         if ((int) Setting::get('require_voucher', 0) !== 1) {
+            return;
+        }
+
+        $purpose = $access['purpose'] ?? null;
+
+        // Operator sessions skip vouchers entirely.
+        if ($purpose === SessionToken::PURPOSE_OPERATOR) {
+            return;
+        }
+
+        // A redeemed voucher was already reserved at redeem time; it is attached
+        // to this session by claimVoucherToken() after the row exists.
+        if ($purpose === SessionToken::PURPOSE_VOUCHER && (int) ($access['vid'] ?? 0) > 0) {
             return;
         }
 
@@ -142,6 +169,42 @@ class BoothSessionStorage
         if ($affected !== 1) {
             throw ValidationException::withMessages([
                 'voucher_code' => 'Kode voucher tidak valid atau sudah dipakai.',
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $access
+     *
+     * @throws ValidationException
+     */
+    private function claimVoucherToken(?array $access, BoothSession $session): void
+    {
+        if (($access['purpose'] ?? null) !== SessionToken::PURPOSE_VOUCHER) {
+            return;
+        }
+
+        if ((int) Setting::get('require_voucher', 0) !== 1) {
+            return;
+        }
+
+        $voucherId = (int) ($access['vid'] ?? 0);
+
+        if ($voucherId <= 0) {
+            throw ValidationException::withMessages([
+                'access_token' => 'Token voucher tidak valid.',
+            ]);
+        }
+
+        $affected = Voucher::query()
+            ->whereKey($voucherId)
+            ->whereNotNull('used_at')
+            ->whereNull('session_id')
+            ->update(['session_id' => $session->id]);
+
+        if ($affected !== 1) {
+            throw ValidationException::withMessages([
+                'access_token' => 'Kode voucher ini sudah dipakai untuk sesi lain.',
             ]);
         }
     }

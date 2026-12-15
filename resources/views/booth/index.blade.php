@@ -5,7 +5,8 @@
     {{-- Screen 1: Welcome --}}
     <section class="screen screen-welcome is-active" data-screen="welcome">
         <div class="welcome-hero">
-            <div class="welcome-brandmark">
+            <div class="welcome-brandmark" data-operator-trigger tabindex="0"
+                 aria-label="Logo booth. Tahan untuk membuka mode operator.">
                 <span class="welcome-logo-dot" aria-hidden="true"></span>
                 <img class="welcome-logo-img" data-bind="logo" alt="" hidden decoding="async">
                 <span class="welcome-logo-text">PHOTOBOOTH</span>
@@ -18,11 +19,31 @@
                 <p class="welcome-note">Sentuh layar untuk memulai</p>
             </div>
         </div>
-        <div class="welcome-strips" aria-hidden="true">
+        <div class="welcome-strips" aria-hidden="true" data-welcome-strips>
             <div class="mini-strip mini-strip-a"></div>
             <div class="mini-strip mini-strip-b"></div>
             <div class="mini-strip mini-strip-c"></div>
         </div>
+
+        {{-- Voucher gate: replaces the strips when require_voucher is on. --}}
+        <section class="welcome-voucher" data-voucher-card hidden aria-labelledby="voucherTitle">
+            <div class="voucher-head">
+                <p class="eyebrow">Akses sesi</p>
+                <h2 class="heading-m" id="voucherTitle">Masukkan kode voucher</h2>
+            </div>
+
+            <div class="voucher-display" data-voucher-display aria-live="polite"
+                 aria-label="Kode voucher yang diketik"></div>
+
+            <p class="voucher-message" data-voucher-message hidden role="alert"></p>
+
+            <div class="voucher-keypad" data-voucher-keypad aria-label="Papan tombol kode voucher"></div>
+
+            <div class="voucher-actions">
+                <button type="button" class="btn btn-ghost voucher-btn" data-voucher-clear>Bersihkan</button>
+                <button type="button" class="btn btn-primary voucher-btn" data-voucher-submit disabled>Pakai kode</button>
+            </div>
+        </section>
     </section>
 
     {{-- Screen 2: Pilih jumlah --}}
@@ -318,6 +339,73 @@
             </div>
         </dialog>
     </section>
+
+    {{-- Operator unlock: long-press the welcome brandmark to reach this. --}}
+    <dialog class="operator-dialog" data-operator-pin-dialog aria-labelledby="operatorPinTitle">
+        <div class="operator-dialog-inner">
+            <div class="operator-dialog-head">
+                <p class="eyebrow">Mode operator</p>
+                <h2 class="heading-m" id="operatorPinTitle">Masukkan PIN</h2>
+                <p class="body-m text-muted">PIN 4 sampai 8 angka. Tahan logo di layar awal untuk membuka lagi.</p>
+            </div>
+
+            <div class="operator-pin-display" data-operator-pin-display aria-live="polite"
+                 aria-label="PIN yang diketik"></div>
+
+            <p class="operator-message" data-operator-message hidden role="alert"></p>
+
+            <div class="operator-keypad" data-operator-keypad aria-label="Papan tombol PIN"></div>
+
+            <div class="operator-dialog-actions">
+                <button type="button" class="btn btn-ghost operator-btn" data-operator-pin-cancel>Batal</button>
+                <button type="button" class="btn btn-primary operator-btn" data-operator-pin-submit disabled>Buka</button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog class="operator-dialog operator-menu" data-operator-menu aria-labelledby="operatorMenuTitle">
+        <div class="operator-dialog-inner">
+            <div class="operator-menu-head">
+                <div>
+                    <p class="eyebrow">Mode operator</p>
+                    <h2 class="heading-m" id="operatorMenuTitle">Menu operator</h2>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" data-operator-close>Tutup</button>
+            </div>
+
+            <p class="operator-status" data-operator-status>Mode operator aktif.</p>
+
+            <div class="operator-menu-grid">
+                <button type="button" class="btn btn-primary operator-btn" data-operator-action="start">
+                    Mulai sesi operator
+                </button>
+                <button type="button" class="btn btn-secondary operator-btn" data-operator-action="restart">
+                    Mulai ulang sesi
+                </button>
+            </div>
+
+            <div class="operator-camera">
+                <label class="field-label" for="operatorCameraSelect">Kamera</label>
+                <select id="operatorCameraSelect" class="input" data-operator-camera>
+                    <option value="">Kamera otomatis</option>
+                </select>
+                <p class="operator-hint">Pilihan berlaku untuk sesi berikutnya.</p>
+            </div>
+
+            <p class="operator-pending">
+                Unggahan tertunda: <strong data-operator-pending>0</strong>
+                <button type="button" class="btn btn-ghost btn-sm" data-operator-action="refresh-pending">Muat ulang</button>
+            </p>
+
+            <div class="operator-dialog-actions">
+                <a class="btn btn-secondary operator-btn" href="{{ route('admin.dashboard') }}"
+                   target="_blank" rel="noopener">Buka panel admin</a>
+                <button type="button" class="btn btn-danger operator-btn" data-operator-lock>
+                    Keluar mode operator
+                </button>
+            </div>
+        </div>
+    </dialog>
 </div>
 @endsection
 

@@ -13,6 +13,9 @@ class DashboardController extends Controller
     /** Private-disk folder that holds every session's photo/video. */
     private const SESSIONS_DIRECTORY = 'sessions';
 
+    /** Days shown in the voucher usage chart. */
+    private const USAGE_DAYS = 7;
+
     public function index(): View
     {
         $sessions = BoothSession::query();
@@ -24,8 +27,53 @@ class DashboardController extends Controller
             'totalDownloads' => (int) (clone $sessions)->sum('photo_downloads')
                 + (int) (clone $sessions)->sum('video_downloads'),
             'vouchersToday' => Voucher::query()->whereDate('used_at', today())->count(),
+            'vouchersAvailable' => Voucher::query()->whereNull('used_at')->count(),
+            'voucherUsage' => $this->voucherUsageSeries(self::USAGE_DAYS),
+            'voucherUsageMax' => $this->voucherUsageMax(),
             'diskUsed' => $this->formatBytes($this->sessionsDiskBytes()),
         ]);
+    }
+
+    /**
+     * Vouchers used per day for the dashboard bars, oldest first.
+     *
+     * @return list<array{date: string, label: string, total: int}>
+     */
+    private function voucherUsageSeries(int $days): array
+    {
+        $start = today()->subDays($days - 1);
+
+        $counts = Voucher::query()
+            ->whereNotNull('used_at')
+            ->where('used_at', '>=', $start->copy()->startOfDay())
+            ->selectRaw('DATE(used_at) as day, COUNT(*) as total')
+            ->groupBy('day')
+            ->pluck('total', 'day');
+
+        $series = [];
+
+        for ($i = 0; $i < $days; $i++) {
+            $date = $start->copy()->addDays($i);
+            $key = $date->toDateString();
+
+            $series[] = [
+                'date' => $key,
+                'label' => $date->translatedFormat('d M'),
+                'total' => (int) ($counts[$key] ?? 0),
+            ];
+        }
+
+        return $series;
+    }
+
+    private function voucherUsageMax(): int
+    {
+        return max(1, (int) Voucher::query()
+            ->whereDate('used_at', '>=', today()->subDays(self::USAGE_DAYS - 1))
+            ->selectRaw('COUNT(*) as total')
+            ->groupByRaw('DATE(used_at)')
+            ->pluck('total')
+            ->max());
     }
 
     /**

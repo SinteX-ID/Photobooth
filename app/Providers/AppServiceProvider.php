@@ -36,5 +36,26 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(5)->by(($request->ip() ?: 'guest').'|'.$email);
         });
+
+        // Voucher keypad: guessing codes is pointless at this rate. The hourly
+        // cap also stops a queue of mistyped codes from locking the kiosk out.
+        RateLimiter::for('voucher-redeem', function (Request $request) {
+            $ip = $request->ip() ?: 'guest';
+
+            return [
+                Limit::perMinute(10)->by($ip),
+                Limit::perHour(60)->by($ip),
+            ];
+        });
+
+        // Operator PIN: five tries per minute per IP, thirty per hour.
+        RateLimiter::for('operator-verify', function (Request $request) {
+            $ip = $request->ip() ?: 'guest';
+
+            return [
+                Limit::perMinute(5)->by($ip),
+                Limit::perHour(30)->by($ip),
+            ];
+        });
     }
 }

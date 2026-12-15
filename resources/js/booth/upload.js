@@ -5,7 +5,7 @@
  * so "Coba lagi" can resend exactly the same photo/video without recomposing.
  */
 
-import { state } from './state.js';
+import { state, getAccessToken } from './state.js';
 
 export const UPLOAD_ENDPOINT = '/api/v1/booth-sessions';
 const VIDEO_WAIT_MS = 2000;
@@ -95,8 +95,15 @@ function buildFormData(photoBlob) {
 
   if (state.deviceId) form.append('device_id', state.deviceId);
 
-  const voucher = String(state.voucherCode || '').trim();
-  if (voucher !== '') form.append('voucher_code', voucher);
+  // A token wins over the legacy raw code: sending both would consume the same
+  // voucher twice on the server.
+  const accessToken = getAccessToken('voucher') || getAccessToken('operator');
+  if (accessToken) {
+    form.append('access_token', accessToken);
+  } else {
+    const voucher = String(state.voucherCode || '').trim();
+    if (voucher !== '') form.append('voucher_code', voucher);
+  }
 
   return form;
 }
@@ -166,4 +173,9 @@ export function retryUpload(options = {}) {
 
 export function hasPendingUpload() {
   return Boolean(pendingFormData);
+}
+
+/** Number of composed sessions waiting to be sent (0 or 1 on the kiosk). */
+export function pendingUploadCount() {
+  return pendingFormData ? 1 : 0;
 }

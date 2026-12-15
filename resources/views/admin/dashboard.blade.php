@@ -42,4 +42,31 @@
         <p class="admin-stat-hint">Voucher yang dipakai sejak 00:00 hari ini.</p>
     </article>
 </div>
+
+<section class="admin-card">
+    <header class="admin-card-head">
+        <div>
+            <h2 class="admin-card-title">Voucher terpakai per hari</h2>
+            <p class="admin-help">Tujuh hari terakhir &middot;
+                {{ number_format($vouchersAvailable, 0, ',', '.') }} kode masih tersedia.</p>
+        </div>
+        <div class="admin-toolbar-actions">
+            <a class="btn btn-secondary btn-sm" href="{{ route('admin.vouchers.index') }}">Kelola voucher</a>
+            <a class="btn btn-secondary btn-sm" href="{{ route('admin.vouchers.print') }}">Cetak lembar</a>
+        </div>
+    </header>
+
+    <ul class="admin-usage" data-voucher-usage>
+        @foreach ($voucherUsage as $day)
+            <li class="admin-usage-row">
+                <span class="admin-usage-label">{{ $day['label'] }}</span>
+                <span class="admin-usage-track">
+                    <span class="admin-usage-fill"
+                          style="--usage: {{ round($day['total'] / $voucherUsageMax * 100, 1) }}%"></span>
+                </span>
+                <span class="admin-usage-value">{{ number_format($day['total'], 0, ',', '.') }}</span>
+            </li>
+        @endforeach
+    </ul>
+</section>
 @endsection

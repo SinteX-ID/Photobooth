@@ -185,6 +185,7 @@ dashboard:
 | Frame | Upload a PNG overlay (validated: PNG, exactly 1200x1800, centre of all 8 slots fully transparent), verify alignment with the slot checker, activate/deactivate, reorder, delete. |
 | Galeri | Paginated booth sessions, date filter, inline photo/video preview, original download, single and bulk delete (files first, then rows). |
 | Pengaturan | Business name, countdown, retention, video/print/voucher switches, public base URL, hashed operator PIN, business logo. |
+| Voucher | Generate readable 8-character codes (alphabet without `0/O` and `1/I`), print a sheet, filter by status, delete unused codes. |
 
 Notes:
 
@@ -200,7 +201,12 @@ Notes:
 - Settings are written through `Setting::put()` and the cache keys are cleared
   on save, so the booth sees new values on its next page load.
 - The operator PIN is stored only as a `Hash::make()` digest and is never
-  rendered. It is not yet enforced by a booth keypad.
+  rendered. With **Wajibkan kode voucher** on, visitors redeem a code on the
+  welcome keypad (`POST /api/v1/vouchers/redeem`, 10/min + 60/hour per IP) and
+  the upload accepts that 15-minute token exactly once; long-pressing the
+  brandmark opens the operator PIN pad (`POST /api/v1/operator/verify`, 5/min +
+  30/hour per IP, `403 operator_unavailable` when no PIN is set). Both tokens are
+  `Crypt`-sealed payloads kept in page memory only — no extra table, no cron.
 - The logo is re-encoded to PNG (max 600 px wide, transparency kept) in
   `public/branding` and shown in the welcome brandmark only.
 

@@ -14,10 +14,13 @@ class BoothSessionController
 {
     public function store(StoreBoothSessionRequest $request, BoothSessionStorage $storage): JsonResponse
     {
+        $data = $request->safe()->only(['photo_mode', 'frame_id', 'device_id', 'voucher_code']);
+        $data['access'] = $request->accessClaims();
+
         $session = $storage->store(
             $request->file('photo'),
             $request->file('video'),
-            $request->safe()->only(['photo_mode', 'frame_id', 'device_id', 'voucher_code']),
+            $data,
         );
 
         return ApiResponse::ok(
