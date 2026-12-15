@@ -154,6 +154,25 @@ Upload a release zip to cPanel, point the document root at `public/`, create
 procedure, host limits and verification steps are in
 [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
+## Admin panel
+
+`/admin` is the operator area (session login, `admin` middleware, dark theme):
+
+- **Frame** — upload a PNG overlay (must be exactly 1200x1800 with a
+  transparent hole in the centre of all 8 slots), check the alignment on the
+  numbered slot grid, then activate. Frames can be reordered and deleted; the
+  last active frame is protected.
+- **Galeri** — paginated booth sessions with a date filter, thumbnail grid,
+  inline photo/video, original download and single/bulk delete (files first,
+  then rows).
+- **Pengaturan** — business name, countdown, retention, video and print
+  switches, public base URL, hashed operator PIN and the business logo shown on
+  the welcome screen.
+
+Uploaded overlays and logos are re-encoded with GD into `public/frames` and
+`public/branding` with random names, so those two directories must be writable
+on the host (see [`docs/DEPLOY.md`](docs/DEPLOY.md)).
+
 ## Notes
 
 - Do not install PHP/Composer/Node on the host; use Docker commands only.

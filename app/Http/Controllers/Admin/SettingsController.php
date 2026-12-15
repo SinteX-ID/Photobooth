@@ -60,9 +60,14 @@ class SettingsController extends Controller
             $values[$key] = Setting::get($key, $default);
         }
 
+        // The hash never reaches the view: the form only needs to know whether
+        // a PIN is configured.
+        $hasPin = is_string($values['operator_pin_hash']) && $values['operator_pin_hash'] !== '';
+        unset($values['operator_pin_hash']);
+
         return view('admin.settings.index', [
             'values' => $values,
-            'hasPin' => is_string($values['operator_pin_hash']) && $values['operator_pin_hash'] !== '',
+            'hasPin' => $hasPin,
             'logoUrl' => PublicAsset::url($values['logo_path']),
         ]);
     }
@@ -75,9 +80,10 @@ class SettingsController extends Controller
         $previousLogo = Setting::get('logo_path', null);
 
         $logo = $request->file('logo');
-        $removeLogo = $request->boolean('logo_remove');
+        // A new upload always wins over the "remove" checkbox.
+        $removeLogo = $request->boolean('logo_remove') && ! ($logo instanceof UploadedFile);
         $pin = $request->input('operator_pin');
-        $removePin = $request->boolean('operator_pin_remove');
+        $removePin = $request->boolean('operator_pin_remove') && ! (is_string($pin) && $pin !== '');
 
         $storedLogo = $logo instanceof UploadedFile
             ? $branding->store($logo)
@@ -114,6 +120,9 @@ class SettingsController extends Controller
             if ($storedLogo !== null) {
                 $branding->delete($storedLogo);
             }
+
+            // The writes above may have touched the cache before the rollback.
+            Setting::forgetMany(self::KEYS);
 
             throw $exception;
         }

@@ -47,7 +47,11 @@ class FrameOverlayStorage
         $base = Str::limit(Str::slug($name) ?: 'frame', 40, '');
         $path = self::DIRECTORY.'/'.$base.'-'.Str::lower(Str::random(6)).'.png';
 
-        Storage::disk('public')->put($path, $png);
+        if (! Storage::disk('public')->put($path, $png)) {
+            throw ValidationException::withMessages([
+                'overlay' => 'Overlay gagal disimpan. Pastikan folder public/frames dapat ditulis oleh server.',
+            ]);
+        }
 
         return $path;
     }

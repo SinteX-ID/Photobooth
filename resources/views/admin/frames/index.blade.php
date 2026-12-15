@@ -100,7 +100,7 @@
                             <p class="admin-frame-name">{{ $frame->name }}</p>
                             <p class="admin-frame-sub">
                                 <span class="admin-chip">{{ $frame->photo_mode === 'both' ? '4 & 8 foto' : $frame->photo_mode.' foto' }}</span>
-                                <span class="admin-chip admin-chip-muted">Urutan {{ $frame->sort_order }}</span>
+                                <span class="admin-chip admin-chip-muted" data-frame-sort-label>Urutan {{ $frame->sort_order }}</span>
                                 <span class="admin-chip {{ $frame->is_active ? 'admin-chip-success' : 'admin-chip-muted' }}">
                                     {{ $frame->is_active ? 'Aktif' : 'Nonaktif' }}
                                 </span>

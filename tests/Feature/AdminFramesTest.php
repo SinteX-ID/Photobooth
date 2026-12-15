@@ -76,7 +76,7 @@ class AdminFramesTest extends TestCase
         $this->get('/admin/frames')->assertRedirect(route('admin.login'));
 
         $user = User::factory()->create(['is_admin' => false]);
-        Frame::factory()->create();
+        $frame = Frame::factory()->create();
 
         $this->actingAs($user)->get('/admin/frames')->assertForbidden();
         $this->actingAs($user)
@@ -86,8 +86,10 @@ class AdminFramesTest extends TestCase
                 'overlay' => $this->overlayPng(),
             ])
             ->assertForbidden();
-        $this->actingAs($user)->patch('/admin/frames/1/active', ['is_active' => '0'])->assertForbidden();
-        $this->actingAs($user)->delete('/admin/frames/1')->assertForbidden();
+        $this->actingAs($user)
+            ->patch(route('admin.frames.active', $frame), ['is_active' => '0'])
+            ->assertForbidden();
+        $this->actingAs($user)->delete(route('admin.frames.destroy', $frame))->assertForbidden();
     }
 
     public function test_index_lists_frames_in_sort_order(): void

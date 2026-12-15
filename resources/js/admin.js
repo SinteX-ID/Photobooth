@@ -60,6 +60,12 @@ function initFrameReorder() {
     try {
       const response = await postJson(url, { ids });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      // Keep the visible order labels in sync with what was just saved.
+      rows().forEach((row, index) => {
+        const label = row.querySelector('[data-frame-sort-label]');
+        if (label) label.textContent = `Urutan ${index + 1}`;
+      });
     } catch (error) {
       console.error('Gagal menyimpan urutan frame:', error);
       window.alert('Urutan frame gagal disimpan. Muat ulang halaman lalu coba lagi.');
@@ -296,7 +302,7 @@ function initSlotChecker() {
       if (!src) return;
 
       title.textContent = `Cek slot: ${button.getAttribute('data-frame-name') || 'frame'}`;
-      modal.showModal();
+      if (!modal.open) modal.showModal();
       checkOverlay(canvas, statusList, src);
     });
   });
@@ -329,9 +335,27 @@ function initGalleryBulk() {
   });
 }
 
+/* ---------------------------------------------------------------------------
+   Frame upload: stop double submits while a multi-megabyte PNG is in flight.
+--------------------------------------------------------------------------- */
+
+function initFrameUpload() {
+  const form = document.querySelector('[data-frame-upload]');
+  if (!form) return;
+
+  form.addEventListener('submit', () => {
+    const button = form.querySelector('button[type="submit"]');
+    if (!button) return;
+
+    button.disabled = true;
+    button.textContent = 'Mengunggah…';
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initConfirm();
   initFrameReorder();
   initSlotChecker();
   initGalleryBulk();
+  initFrameUpload();
 });

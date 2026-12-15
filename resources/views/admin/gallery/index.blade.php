@@ -70,7 +70,7 @@
                                 @if ($session->frame)
                                     <span class="admin-chip admin-chip-muted">{{ $session->frame->name }}</span>
                                 @endif
-                                @if ($session->expires_at === null || $session->expires_at->isPast())
+                                @if ($session->expires_at !== null && $session->expires_at->isPast())
                                     <span class="admin-chip admin-chip-danger">Kedaluwarsa</span>
                                 @endif
                             </p>

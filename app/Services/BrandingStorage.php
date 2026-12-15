@@ -71,7 +71,12 @@ class BrandingStorage
         }
 
         $path = self::DIRECTORY.'/logo-'.Str::lower(Str::random(10)).'.png';
-        Storage::disk('public')->put($path, $png);
+
+        if (! Storage::disk('public')->put($path, $png)) {
+            throw ValidationException::withMessages([
+                'logo' => 'Logo gagal disimpan. Pastikan folder public/branding dapat ditulis oleh server.',
+            ]);
+        }
 
         return $path;
     }

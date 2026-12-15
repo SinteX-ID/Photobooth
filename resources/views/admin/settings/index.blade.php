@@ -136,7 +136,7 @@
             </label>
 
             <div class="admin-field admin-field-wide">
-                <span class="admin-field-label">Logo usaha</span>
+                <label class="admin-field-label" for="logo">Logo usaha</label>
 
                 @if ($logoUrl)
                     <div class="admin-logo-preview">

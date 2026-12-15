@@ -114,16 +114,25 @@ column, deploy, backfill, and drop the old one in a later release.
 
 ## 5. Permissions
 
-Only these two trees must be writable by the PHP user:
+Only these trees must be writable by the PHP user:
 
 ```
 storage/                 (logs, framework cache, sessions, app/private)
 bootstrap/cache/
+public/frames/           (frame overlays uploaded from /admin/frames)
+public/branding/         (business logo uploaded from /admin/settings)
 ```
 
 Set them to `755` for directories / `644` for files (cPanel default) and let
 the host's PHP user own them; do **not** use `777`. `vendor/`, `config/`,
-`public/` and `.env` stay read-only.
+`.env` and the rest of `public/` stay read-only. If `public/frames` or
+`public/branding` is not writable, the admin page shows a validation error
+instead of a 500; fix the permissions on the directory (or upload the file via
+File Manager into the matching folder, keeping the generated filename).
+
+Each of those directories has its own `.htaccess` that refuses to execute
+`.php`/`.phtml`/`.phar` files, as a second line of defence on top of the admin
+validation (PNG/JPEG/WebP only, re-encoded with GD, random filenames).
 
 ## 6. Cron
 
@@ -161,9 +170,39 @@ header. There is no `storage:link`, no `public/storage` directory, and no
 | `GET /d/{code}/photo` | JPEG attachment | `photo_downloads` |
 | `GET /d/{code}/video` | video attachment | `video_downloads` |
 
-Static assets (`public/build`, `public/frames`, `public/fonts`,
-`public/sounds`) are served directly by LiteSpeed. `public/.htaccess` denies
-dotfiles and source/backup extensions, and disables directory listing.
+Static assets (`public/build`, `public/frames`, `public/branding`,
+`public/fonts`, `public/sounds`) are served directly by LiteSpeed.
+`public/.htaccess` denies dotfiles and source/backup extensions, and disables
+directory listing.
+
+## 8b. Admin panel
+
+`/admin` (session login, `admin` middleware) has three working sections plus a
+dashboard:
+
+| Section | What it does |
+|---|---|
+| Frame | Upload a PNG overlay (validated: PNG, exactly 1200x1800, centre of all 8 slots fully transparent), verify alignment with the slot checker, activate/deactivate, reorder, delete. |
+| Galeri | Paginated booth sessions, date filter, inline photo/video preview, original download, single and bulk delete (files first, then rows). |
+| Pengaturan | Business name, countdown, retention, video/print/voucher switches, public base URL, hashed operator PIN, business logo. |
+
+Notes:
+
+- A newly uploaded frame starts **inactive**. The card's “Cek slot” button draws
+  the overlay over the numbered slot grid; activate only after the holes line up.
+- The last active frame cannot be deactivated or deleted (the booth would have
+  nothing to show).
+- Deleting a frame deletes its overlay file. For the six shipped frames,
+  `/opt/alt/php85/usr/bin/php artisan frames:placeholders --force` regenerates
+  the default PNGs.
+- Admin downloads are for the operator and deliberately do **not** increment
+  `photo_downloads` / `video_downloads`; those counters only track visitors.
+- Settings are written through `Setting::put()` and the cache keys are cleared
+  on save, so the booth sees new values on its next page load.
+- The operator PIN is stored only as a `Hash::make()` digest and is never
+  rendered. It is not yet enforced by a booth keypad.
+- The logo is re-encoded to PNG (max 600 px wide, transparency kept) in
+  `public/branding` and shown in the welcome brandmark only.
 
 ## 9. Upload limits and video
 
@@ -237,6 +276,8 @@ Open the returned `/d/{code}` URL. Confirm:
 | `pending jobs` grows | queue cron failing; read `storage/logs/queue.log` |
 | Video does not play on iPhone | the browser recorded WebM; re-record on Safari or accept MP4-only |
 | `419`/CSRF | uploads are API routes; a CSRF token must not be sent |
+| Frame/logo upload fails with "gagal diproses" | `public/frames` or `public/branding` not writable by the PHP user |
+| Overlay rejected by size | the PNG is not exactly 1200x1800; the message states the real size |
 
 ## Optional VPS (not used for this deployment)
 

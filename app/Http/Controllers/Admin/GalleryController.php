@@ -49,7 +49,7 @@ class GalleryController extends Controller
             'session' => $session->load('frame:id,name'),
             'hasPhoto' => $disk->exists($session->photo_path),
             'hasVideo' => $session->video_path !== null && $disk->exists($session->video_path),
-            'expired' => $session->expires_at === null || $session->expires_at->isPast(),
+            'expired' => $session->expires_at !== null && $session->expires_at->isPast(),
         ]);
     }
 
@@ -213,9 +213,13 @@ class GalleryController extends Controller
         ));
     }
 
+    /**
+     * Always land on the gallery: using back() would return to the detail page
+     * of the session that no longer exists after a deletion.
+     */
     private function backToGallery(): RedirectResponse
     {
-        return back(302, [], route('admin.gallery.index'));
+        return redirect()->route('admin.gallery.index');
     }
 
     private function videoExtension(?string $path): string
